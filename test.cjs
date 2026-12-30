@@ -74,3 +74,69 @@ test('PIN verification and rejection',async()=>{
  }
  await enter(true,'3456');assert.equal(ok,1);await enter(false,'9999');assert.equal(ok,1);await enter(false,'3456');assert.equal(ok,2)
 })
+test('adaptive start and buffer grow on retries',()=>{
+ const c=setup(),calls=[]
+ const av={setStreamingProperty(...p){calls.push(p)},setBufferingParam(...p){calls.push(p)}}
+ c.tune(av,'https://test.invalid/a.m3u8',0);c.tune(av,'https://test.invalid/a.m3u8',1)
+ assert.equal(calls[0][1],'STARTBITRATE=AVERAGE');assert.equal(calls[3][1],'STARTBITRATE=LOWEST');assert(calls[4][2]>calls[1][2])
+})
+test('group visibility and priority including duplicate groups',()=>{
+ const c=setup(),u=c.user();u.order=['b','a'];u.hidden=['x']
+ assert.deepEqual(Array.from(c.visible([{group:'a'},{group:'x'},{group:'b'},{group:'b'}]),x=>x.group),['b','b','a'])
+})
+test('merged sources load real menu flow with isolated movie IDs',()=>{
+ const c=setup();c.state.sources=[c.source,{id:'s2',name:'second',fields:['server.invalid','','u','p']}];c.mergeSources()
+ assert.equal(c.cache.live.length,12);assert.equal(c.cache.movie.length,2)
+ assert.notEqual(c.key(c.cache.movie[0]),c.key(c.cache.movie[1]))
+ assert.equal(c.cache.live[0].backups.length,1)
+ c.buttons[0].click();c.keyPress(13);c.keyPress(13);c.av.l.onerror();c.retry();assert.match(c.av.url,/^https:\/\/server.invalid\//)
+})
+test('overnight viewing hours and end boundary',()=>{
+ const c=setup();c.state.hours=[1320,120]
+ assert(c.permitted(new Date(2026,0,1,23)));assert(c.permitted(new Date(2026,0,1,1)))
+ assert(!c.permitted(new Date(2026,0,1,2)));assert(!c.permitted(new Date(2026,0,1,12)))
+})
+test('kids playback stops when window ends',()=>{
+ const c=setup();c.buttons[0].click();c.keyPress(13);c.keyPress(13);c.profile=2;c.permitted=()=>false
+ c.checkHours();assert(!c.playing);assert.equal(c.nodes.h1.textContent,'Kids');assert.equal(c.buttons.length,1)
+})
+test('archive filters unavailable items and plays provider URL',()=>{
+ const c=setup();c.get=(url,done)=>done({epg_listings:[{has_archive:1,start:'2025-01-02 04:05:00',start_timestamp:10,stop_timestamp:1810},{has_archive:0}]})
+ c.archivePage({id:4},c.home);assert.equal(c.buttons.length,2);c.buttons[1].click();assert.match(c.av.url,/timeshift\/user\/fake\/30\/2025-01-02:04-05\/4.ts$/)
+})
+test('probe sequential failures and success',()=>{
+ const c=setup();c.scan={rows:[{url:'https://a.invalid'},{url:'https://b.invalid'}],bad:[],n:0,scope:c.groupKey}
+ c.probe();c.av.prepareAsync=(f,err)=>err();c.probe();c.probe()
+ assert.equal(c.report.n,2);assert.equal(c.report.bad.length,1)
+})
+test('back stops scan and discards stale callbacks',()=>{
+ const c=setup();c.av.prepareAsync=()=>{};c.scanPage();c.buttons[0].click();assert(c.scan);c.keyPress(10009);c.av.l.onerror();assert(!c.scan);assert.equal(c.report.n,0)
+})
+test('USB stages files without overwriting and rejects WGT',()=>{
+ const root=fs.mkdtempSync(require('os').tmpdir()+'/tv-usb-'),usb=require('./usb.cjs')
+ try{
+  let a=root+'/app.tmg',b=root+'/widget.license';fs.writeFileSync(a,'fixture');fs.writeFileSync(b,'fixture')
+  assert.throws(()=>usb('a.wgt',b,root));usb(a,b,root);assert.equal(fs.readFileSync(root+'/userwidget/app.tmg','utf8'),'fixture');assert.throws(()=>usb(a,b,root))
+ }finally{fs.rmSync(root,{recursive:true})}
+})
+test('categories remain separate across identically named stations',()=>{
+ const c=setup(),station=(origin,group)=>({type:'live',origin,group,title:'TV',url:'https://'+origin+'.invalid'})
+ const merged=c.combine([[station('one','news'),station('one','sport')],[station('two','news')]])
+ assert.equal(merged.length,2);assert.equal(merged[0].backups.length,1);assert(!merged[1].backups.length)
+})
+test('scan includes alternative feeds and cancels cleanly',()=>{
+ const c=setup();c.cache.live=[{type:'live',id:1,title:'Test',url:'https://main.invalid',backups:['https://other.invalid']}]
+ c.scanPage();c.buttons[0].click();assert.equal(c.scan.rows.length,2);c.keyPress(27);assert(!c.scan)
+})
+test('phone imports require review before saving',()=>{
+ const c=setup();c.sources()
+ c.rpc=(action,body,fn)=>fn({source:{name:'phone',fields:['https://tv.invalid','','test','fake']}})
+ c.bridgeForm(c.sources,true);c.buttons[0].value='tv.home';c.buttons[1].value='1234567890';c.buttons[2].click()
+ assert.equal(c.state.sources.length,0);c.buttons[2].click();assert.equal(c.state.sources[0].name,'phone')
+})
+test('paused live seeks inside provider window without changing channel',()=>{
+ const c=setup();c.av.pause=()=>{};c.av.getStreamingProperty=()=> '40000|180000'
+ c.buttons[0].click();c.keyPress(13);c.keyPress(13);c.av.l.oncurrentplaytime(100000)
+ c.keyPress(13);c.keyPress(37);assert.equal(c.av.seek,70000);c.keyPress(37);assert.equal(c.av.seek,41000)
+ assert.equal(c.playing.i,0)
+})

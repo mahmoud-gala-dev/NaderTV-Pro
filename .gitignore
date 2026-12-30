@@ -8,3 +8,10 @@ node_modules/
 *.log
 *.lic
 *.xml.bak
+*.license
+*.key
+*.crt
+*.cer
+*.pfx
+*.ts
+*.m3u8

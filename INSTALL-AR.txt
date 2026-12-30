@@ -1,4 +1,4 @@
-Nader TV | نسخة تجريبية لشاشات Samsung Tizen
+Nader TV 4.0 | نسخة تجريبية لشاشات Samsung Tizen
 هذا مشروع مصدر، ولا يتضمن اشتراكًا أو قنوات. يلزم توقيعه على الكمبيوتر لشاشتك.
 ١. فك الضغط على الكمبيوتر. ثبّت Tizen Studio ومن Package Manager أضف Samsung TV Extension و Samsung Certificate Extension.
 ٢. وصّل الجهازين بالشبكة نفسها. في ويندوز شغّل ipconfig واقرأ IPv4 للمحول المتصل بالشبكة.
@@ -16,3 +16,4 @@ https://tv.example.com
 ١١. لا يمكن تثبيت ZIP أو WGT بنسخه إلى فلاشة. لا تتضمن الحزمة ترخيص USB Demo أو ملف TMG. لم تُختبر على تلفزيون فعلي.
 https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html
 https://developer.samsung.com/smarttv/develop/faq/application-installation.html
+راجع V4-AR.md لتشغيل التحديث التلقائي من ويندوز ولتجهيز فلاشة عند توفر ملفي سامسونج الرسميين.

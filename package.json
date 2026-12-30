@@ -1,1 +1,13 @@
-{"name":"nadertv-pro","version":"3.0.0","private":true,"scripts":{"test":"node --test test.cjs","remote":"node remote.cjs"},"optionalDependencies":{"qrcode-terminal":"0.12.0"}}
+{
+  "name": "nadertv-pro",
+  "version": "4.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test test.cjs companion.test.cjs",
+    "remote": "node remote.cjs",
+    "companion": "node companion.cjs"
+  },
+  "optionalDependencies": {
+    "qrcode-terminal": "0.12.0"
+  }
+}

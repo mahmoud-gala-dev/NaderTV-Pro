@@ -1,31 +1,50 @@
-✔ V2 account regression (2.843207ms)
-✔ M3U metadata, relative paths and duplicate removal (0.685912ms)
-✔ HLS manifest treated as one channel (0.236706ms)
-✔ season sorting (1.109039ms)
-✔ large lists and filtering (110.362013ms)
-✔ invalid identifiers discarded (0.47137ms)
-✔ recent capped (0.404599ms)
-✔ login no credentials persisted (6.931198ms)
-✔ paging and remote (5.11798ms)
-✔ VOD resume after back (2.91794ms)
-✔ series episode autoplay (3.302739ms)
-✔ favorite and profile isolation (3.224201ms)
-✔ kids allowlist (2.936959ms)
-✔ bounded retry (3.275328ms)
-✔ back during reconnect (3.034476ms)
-✔ remote real HTTP pairing, validation, one-use command (85.281533ms)
-✔ secondary video failure leaves first stream active (2.773093ms)
-✔ mixed favorites channel navigation never opens a series (1.892628ms)
-✔ settings language and theme (1.998417ms)
-✔ old AVPlay callbacks ignored after exit (3.242328ms)
-✔ EPG action (5.279613ms)
-✔ empty playlist does not become playable (0.351318ms)
-✔ PIN verification and rejection (115.190709ms)
-ℹ tests 23
+
+> nadertv-pro@4.0.0 test
+> node --test test.cjs companion.test.cjs
+
+✔ rewind clips exactly the available tail segments (2.563016ms)
+✔ HTTPS phone handoff and FFmpeg recording, replay and decoding (1889.409833ms)
+✔ V2 account regression (9.804331ms)
+✔ M3U metadata, relative paths and duplicate removal (2.35611ms)
+✔ HLS manifest treated as one channel (0.422393ms)
+✔ season sorting (2.119631ms)
+✔ large lists and filtering (185.553669ms)
+✔ invalid identifiers discarded (0.491175ms)
+✔ recent capped (0.304209ms)
+✔ login no credentials persisted (13.519509ms)
+✔ paging and remote (18.489369ms)
+✔ VOD resume after back (7.411377ms)
+✔ series episode autoplay (8.243906ms)
+✔ favorite and profile isolation (14.05465ms)
+✔ kids allowlist (8.67941ms)
+✔ bounded retry (11.525524ms)
+✔ back during reconnect (54.39362ms)
+✔ remote real HTTP pairing, validation, one-use command (140.722933ms)
+✔ secondary video failure leaves first stream active (32.654141ms)
+✔ mixed favorites channel navigation never opens a series (27.210611ms)
+✔ settings language and theme (40.264063ms)
+✔ old AVPlay callbacks ignored after exit (11.403953ms)
+✔ EPG action (7.046588ms)
+✔ empty playlist does not become playable (0.798179ms)
+✔ PIN verification and rejection (222.663942ms)
+✔ adaptive start and buffer grow on retries (2.249182ms)
+✔ group visibility and priority including duplicate groups (1.731618ms)
+✔ merged sources load real menu flow with isolated movie IDs (4.113546ms)
+✔ overnight viewing hours and end boundary (1.852676ms)
+✔ kids playback stops when window ends (4.385487ms)
+✔ archive filters unavailable items and plays provider URL (2.890039ms)
+✔ probe sequential failures and success (1.845385ms)
+✔ back stops scan and discards stale callbacks (1.295443ms)
+✔ USB stages files without overwriting and rejects WGT (2.736742ms)
+✔ categories remain separate across identically named stations (1.222556ms)
+✔ scan includes alternative feeds and cancels cleanly (1.476701ms)
+✔ phone imports require review before saving (2.002247ms)
+✔ paused live seeks inside provider window without changing channel (2.584868ms)
+ℹ tests 38
 ℹ suites 0
-ℹ pass 23
+ℹ pass 38
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 576.697096
+ℹ duration_ms 2512.786965

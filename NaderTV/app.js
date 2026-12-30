@@ -19,7 +19,7 @@ function page(title,prev,detail){
  document.documentElement.dir=state.en?'ltr':'rtl';document.documentElement.lang=state.en?'en':'ar';
  $('main').className=state.light?'light':'';
  $('h1').textContent=title;$('#detail').textContent=detail||'';$('img').hidden=true;
- $('#device').textContent='3.0   /   '+((navigator.userAgent.match(/Tizen[ /][\d.]+/)||['Web'])[0])+'   /   '+['01','02','Kids'][profile];
+ $('#device').textContent='4.0   /   '+((navigator.userAgent.match(/Tizen[ /][\d.]+/)||['Web'])[0])+'   /   '+['01','02','Kids'][profile];
  $('footer').textContent=t('↑ ↓  تنقّل     •     OK  اختيار     •     رجوع  للقائمة السابقة','↑ ↓ Navigate    •    OK Select    •    Return Back');
 }
 function control(tag){
@@ -41,15 +41,17 @@ function get(url,done,plain,fail){
  try{r.open('GET',url);r.timeout=30000;r.send()}catch(e){r.onerror()}
 }
 function user(){var u=state.users[profile];return u[groupKey]||(u[groupKey]={fav:[],history:[],later:[],resume:{}})}
-function key(x){return x.type+':'+x.id}
+function key(x){return (x.origin?x.origin+'/':'')+x.type+':'+x.id}
 function toggle(a,k){var i=a.indexOf(k);if(i<0)a.push(k);else a.splice(i,1);save()}
 function sources(){
  if(state.locked)return kids();
- source=null;previous=currentLive=null;cache={};xc=null;info=null;
+ source=null;report=null;previous=currentLive=null;cache={};xc=null;info=null;
  page(t('مصادر المشاهدة','Sources'),function(){if(window.tizen)tizen.application.getCurrentApplication().exit()},t('المصادر المحفوظة محليًا غير مشفّرة. استخدم HTTPS.','Saved sources are unencrypted. Prefer HTTPS.'));
  state.sources.forEach(function(s,i){add((i+1)+'   /   '+s.name,function(){connect(s,false)})});
  add('+   Xtream Codes',function(){form(false)});
  add('+   M3U  /  HLS  /  URL',function(){form(true)});
+ if(state.sources.length>1)add(t('كل الاشتراكات','All subscriptions'),mergeSources);
+ add(t('إضافة من الهاتف','Import from phone'),function(){bridgeForm(sources,true)});
  add('English  /  العربية',function(){state.en=!state.en;save();sources()});
  add(t('الإعدادات والفحص','Settings & diagnostics'),settings);
  if(state.sources.length)add(t('حذف مصدر','Delete source'),function(){
@@ -73,7 +75,7 @@ function form(link){
  if(link)add(t('بث مباشر','Direct stream'),function(){submit(true)})
 }
 function connect(s,keep){
- cancel();cache={};info=null;xc=null;
+ cancel();report=null;cache={};info=null;xc=null;
  function ready(){
   source=s;groupKey=s.id;profile=0;
   if(keep){state.sources.push(s);save()}
@@ -89,23 +91,27 @@ function home(){
  if(profile===2)return kids();
  var d=info&&Number(info.exp_date)*1000;
  page(source.name,sources,d?t('انتهاء الاشتراك','Expires')+'\n'+new Date(d).toLocaleDateString()+'\n'+(d-Date.now()<604800000?'⚠ ':'')+'\n'+t('الاتصالات','Connections')+'  '+(info.active_cons||0)+' / '+(info.max_connections||'—'):'');
- var types=xc?['live','movie','series']:['live'];
+ var types=xc||groupKey==='merged'?['live','movie','series']:['live'];
  types.forEach(function(type,i){add([t('القنوات المباشرة','Live TV'),t('الأفلام','Movies'),t('المسلسلات','Series')][i],function(){load(type,function(a){browse(a,home)})})});
  add(t('بحث في المصدر','Search source'),function(){all(function(a){search(a,home)})});
  ['fav','later','history'].forEach(function(k,i){add(['★  '+t('المفضلة','Favorites'),t('لاحقًا','Watch later'),t('آخر المشاهدات','Recent')][i],function(){all(function(a){browse(select(a,user()[k]),home)})})});
  add(t('الملفات والإعدادات','Profiles & settings'),settings);
- add(t('تحديث المصدر','Refresh'),function(){connect(source,false)});
+ add(t('تحديث المصدر','Refresh'),function(){if(groupKey==='merged')mergeSources();else connect(source,false)});
+ add(t('ترتيب وإخفاء التصنيفات','Manage categories'),categories);
+ add(t('فحص القنوات','Check channels'),scanPage);
+ add(t('التسجيلات والإرجاع','Recordings & rewind'),recordings);
  add(t('تغيير الاشتراك','Switch source'),sources)
 }
 function load(type,done,fail){
- if(cache[type])return done(cache[type]);
+ function deliver(list){done(visible(list))}
+ if(cache[type])return deliver(cache[type]);
  var prefix=type==='movie'?'vod':type,base=xc.api+'&action=get_'+prefix;
  var groups=Object.create(null);
- function streams(){get(base+(type==='series'?'':'_streams'),function(data){cache[type]=TV.items(data,type,groups);done(cache[type])},false,fail)}
+ function streams(){get(base+(type==='series'?'':'_streams'),function(data){cache[type]=TV.items(data,type,groups);deliver(cache[type])},false,fail)}
  get(base+'_categories',function(a){if(Array.isArray(a))a.forEach(function(g){if(g)groups[g.category_id]=g.category_name});streams()},false,streams)
 }
 function all(done){
- var types=xc?['live','movie','series']:['live'],a=[];
+ var types=xc||groupKey==='merged'?['live','movie','series']:['live'],a=[];
  function step(){if(!types.length)return done(a);load(types.shift(),function(list){a=a.concat(list);step()},step)}
  step()
 }
@@ -145,29 +151,33 @@ function details(a,i,prev){
  function again(){details(a,i,prev)}
  page(x.title.slice(0,48),prev);art(x);
  if(x.type==='series')add(t('المواسم والحلقات','Seasons & episodes'),function(){
-  get(xc.api+'&action=get_series_info&series_id='+x.id,function(data){
-   u.history=TV.recent(u.history,k);save();browse(TV.episodes(data),again)
+  get((x.provider||xc).api+'&action=get_series_info&series_id='+x.id,function(data){
+   u.history=TV.recent(u.history,k);save();browse(TV.episodes(data).map(function(e){e.provider=x.provider;e.origin=x.origin;return e}),again)
   })
  });
  else{
   add(u.resume[k]?t('استكمال','Resume')+'  '+Math.floor(u.resume[k]/60000)+' min':t('تشغيل','Play'),function(){start(a,i,again,u.resume[k]||0)});
   if(u.resume[k])add(t('من البداية','Restart'),function(){start(a,i,again,0)})
  }
- if(x.type!=='episode'){
+ if(x.type!=='episode'&&!x.probeOnly){
   ['fav','later'].forEach(function(f,j){add((u[f].indexOf(k)>=0?'− ':'+ ')+(j?t('لاحقًا','Watch later'):t('المفضلة','Favorites')),function(){toggle(u[f],k);again()})});
-  if(profile!==2&&xc)add(((state.allowed||[]).indexOf(groupKey+'/'+k)>=0?'− ':'+ ')+'Kids',function(){toggle(state.allowed||(state.allowed=[]),groupKey+'/'+k);again()})
+  if(profile!==2&&xc&&!x.origin)add(((state.allowed||[]).indexOf(groupKey+'/'+k)>=0?'− ':'+ ')+'Kids',function(){toggle(state.allowed||(state.allowed=[]),groupKey+'/'+k);again()})
  }
  if(x.type==='live'&&av&&a.length>1&&(!info||!Number(info.max_connections)||Number(info.max_connections)>1))add('PiP / 50:50  ·  Beta',function(){dual(a,i,again)});
  if(x.type==='live'&&previous&&a.indexOf(previous)>=0)add(t('القناة السابقة','Last channel'),function(){start(a,a.indexOf(previous),again,0)});
- if(x.type==='live'&&xc)add(t('دليل البرامج','Program guide'),function(){
-  get(xc.api+'&action=get_short_epg&stream_id='+x.id+'&limit=8',function(data){
+ if(x.type==='live'&&profile!==2){
+  add(t('تسجيل أو إرجاع','Record or rewind'),function(){capture(x,again)});
+  if(x.provider||xc)add('Catch-up',function(){archivePage(x,again)})
+ }
+ if(x.type==='live'&&(x.provider||xc))add(t('دليل البرامج','Program guide'),function(){
+  get((x.provider||xc).api+'&action=get_short_epg&stream_id='+x.id+'&limit=8',function(data){
    page('EPG',again);add(t('رجوع','Back'),again);
    (data.epg_listings||[]).forEach(function(e){var title=e.title;try{title=decodeURIComponent(escape(atob(title)))}catch(err){}add(e.start+'   '+title,again)})
   })
  })
 }
 var sleep,deadline=0,subtitle,secondary=null,previous=null,currentLive=null;
-function streamUrl(x){return x.url||xc.media(x.type==='live'?'live':x.type==='episode'?'series':'movie',x.id,x.type==='live'?format:x.ext)}
+function streamUrl(x){return x.url||(x.provider||xc).media(x.type==='live'?'live':x.type==='episode'?'series':'movie',x.id,x.type==='live'?(x.format||format):x.ext)}
 function dual(a,i,prev){
  page(t('اختر القناة الثانية','Choose second channel'),prev,t('تجريبي. يتطلب اتصالين ودعم تشغيل فيديوهين.','Experimental. Requires two connections and dual decoding.'));
  var q=field(t('ابحث عن القناة','Find channel'));
@@ -210,8 +220,9 @@ function stop(err){
  $('main').hidden=false;current.prev();if(err)say(err)
 }
 function start(a,i,prev,ms){
- var x=a[i],u=user(),k=key(x),live=x.type==='live';
- if(!x)return;
+ var x=a[i];if(!x)return;
+ var u=user(),k=key(x),live=x.type==='live';
+ if(profile===2&&!permitted())return kids();
  if(live&&currentLive!==x){previous=currentLive;currentLive=x}
  if(x.type!=='episode')u.history=TV.recent(u.history,k);
  var p=playing={a:a,i:i,prev:prev,ms:ms,serial:0,paused:false,tries:0};
@@ -229,7 +240,7 @@ function start(a,i,prev,ms){
   function tick(time){
    if(!active())return;
    if(!ready){ready=true;if(secondary)safe(openSecond);stats.startMs=Date.now()-opened;say(x.title)}
-   if(time!==p.ms)last=Date.now();p.ms=time;
+   if(time!==p.ms)last=Date.now();if(last-opened>60000&&!p.relaxed){pressure=Math.max(0,pressure-1);p.relaxed=true}p.ms=time;
    if(!live&&time>5000){u.resume[k]=time;if(!p.saved||time-p.saved>15000){save();p.saved=time}}
   }
   function end(){
@@ -240,11 +251,11 @@ function start(a,i,prev,ms){
   }
   p.paused=false;say(t('جارٍ التشغيل…','Opening…'));
   p.watch=setInterval(function(){if(p.paused)last=Date.now();else if(Date.now()-last>25000)error()},2000);
-  var url=streamUrl(x);
+  var url=x.backups&&x.backups[p.tries-1]||streamUrl(x);
   try{
    if(av){
-    av.open(url);av.setDisplayRect(0,0,1920,1080);
-    av.setListener({onerror:error,onstreamcompleted:end,oncurrentplaytime:tick,onbufferingstart:function(){if(active())stats.buffering++},
+    av.open(url);tune(av,url,p.tries);av.setDisplayRect(0,0,1920,1080);
+    av.setListener({onerror:error,onstreamcompleted:end,oncurrentplaytime:tick,onbufferingstart:function(){if(active()){stats.buffering++;if(ready)pressure=Math.min(4,pressure+1)}},
      onsubtitlechange:function(duration,text){if(active()){clearTimeout(subtitle);$('#sub').textContent=text;subtitle=setTimeout(function(){$('#sub').textContent=''},duration)}}});
     av.prepareAsync(function(){if(active())try{var resumeAt=p.ms;av.play();if(!live&&resumeAt)safe(function(){av.seekTo(resumeAt)})}catch(e){error()}},error)
    }else{
@@ -261,9 +272,20 @@ function mediaKey(k){
   if(k===8&&previous&&x.type==='live'&&p.a.indexOf(previous)>=0){
    var old=p.a.indexOf(previous);stop();start(p.a,old,p.prev,0);return
   }
-  if(k===13){if(p.paused)player.play();else player.pause();p.paused=!p.paused;say(p.paused?'Ⅱ':'▶')}
+  if(k===13){if(p.paused)player.play();else player.pause();p.paused=!p.paused;p.shiftAt=undefined;say(p.paused&&x.type==='live'?'Ⅱ   ← 30s →':p.paused?'Ⅱ':'▶')}
   if(k===37||k===39){
    if(x.type==='live'){
+    if(p.paused){
+     var range=av?av.getStreamingProperty('GET_LIVE_DURATION').split('|').map(Number):
+      [video.seekable.start(0)*1000,video.seekable.end(video.seekable.length-1)*1000];
+     if(!(range[1]-range[0]>2000))return say(t('لا توجد نافذة إرجاع','No rewind window'));
+     var position=p.shiftAt===undefined?p.ms:p.shiftAt;
+     if(!(position>=range[0]&&position<=range[1]))position=range[1]-1000;
+     var target=Math.max(range[0]+1000,Math.min(range[1]-1000,position+(k===39?30000:-30000)));
+     if(av)av.seekTo(target,function(){},function(){p.shiftAt=undefined;say('DVR unavailable')});
+     else video.currentTime=target/1000;
+     p.shiftAt=target;say('Ⅱ   −'+Math.round((range[1]-target)/1000)+' s');return
+    }
     var j=p.i;
     do{j=(j+(k===39?1:-1)+p.a.length)%p.a.length}while(p.a[j].type!=='live');
     stop();start(p.a,j,function(){details(p.a,j,function(){browse(p.a,home,6*Math.floor(j/6),j%6)})},0)
@@ -296,8 +318,8 @@ function pinPage(create,done,prev){
 }
 function kids(){
  function unlock(){pinPage(false,function(){profile=0;state.locked=false;save();if(source)home();else sources()},kids)}
- page('Kids',unlock);
- if(source)add(t('المحتوى المسموح','Allowed titles'),function(){all(function(a){browse(a.filter(function(x){return (state.allowed||[]).indexOf(groupKey+'/'+key(x))>=0}),kids)})});
+ page('Kids',unlock,permitted()?'':t('انتهى وقت المشاهدة','Outside viewing hours'));
+ if(source&&permitted())add(t('المحتوى المسموح','Allowed titles'),function(){all(function(a){browse(a.filter(function(x){return (state.allowed||[]).indexOf(groupKey+'/'+key(x))>=0}),kids)})});
  add('PIN',unlock)
 }
 function settings(){
@@ -316,6 +338,8 @@ function settings(){
   page(t('الدقائق','Minutes'),settings);
   [0,15,30,60,90].forEach(function(n){add(n||'OFF',function(){clearTimeout(sleep);deadline=0;if(n){deadline=Date.now()+n*60000;sleep=setTimeout(function(){deadline=0;stop()},n*60000)}settings()})})
  });
+ add(t('ساعات الأطفال','Kids hours'),hours);
+ add(t('ربط الكمبيوتر للتسجيل','Pair DVR'),function(){bridgeForm(settings,false)});
  add(t('ريموت الهاتف','Phone remote'),pair);
  if(source&&state.sources.indexOf(source)>=0){
   add(t('نسخة محلية من تفضيلات الملف','Snapshot profile preferences'),function(){user().backup=JSON.stringify([user().fav,user().later,user().history,user().resume]);save();settings()});
@@ -343,7 +367,8 @@ function pair(){
  })
 }
 function keyPress(k){
- if(k===10009||k===27){if(playing)stop();else if(pending){cancel();say('')}else back();return}
+ if(k===10009||k===27){if(scan){finishScan();return}if(playing)stop();else if(pending){cancel();say('')}else back();return}
+ if(scan)return;
  if(playing)return mediaKey(k);
  var b=document.activeElement,i=buttons.indexOf(b);
  if(k===38||k===40)buttons[Math.min(buttons.length-1,Math.max(0,i+(k===40?1:-1)))].focus();
@@ -356,5 +381,235 @@ document.addEventListener('keydown',function(e){
  if(!playing&&document.activeElement.tagName==='INPUT'&&[13,37,39].indexOf(k)>=0)return;
  e.preventDefault();keyPress(k)
 });
-document.addEventListener('visibilitychange',function(){if(document.hidden){cancel();stop();clearInterval(remote);remote=null}});
+document.addEventListener('visibilitychange',function(){if(document.hidden){if(scan)finishScan();cancel();stop();clearInterval(remote);remote=null}});
+
+// AVPlay handles ongoing adaptive bitrate selection on multi-variant HLS.
+var pressure=0,scan=null,report=null,bridge=null;
+function tune(player,url,retries){
+ var link=navigator.connection||{},slow=link.downlink&&link.downlink<3||/2g/.test(link.effectiveType||'');
+ var level=Math.min(4,pressure+retries+(slow?2:0)),seconds=4+level*2;
+ if(/\.m3u8(?:[?#]|$)/i.test(url))safe(function(){
+  player.setStreamingProperty('ADAPTIVE_INFO','STARTBITRATE='+(level?'LOWEST':'AVERAGE'))
+ });
+ ['PLAY','RESUME'].forEach(function(kind){
+  safe(function(){player.setBufferingParam('PLAYER_BUFFER_FOR_'+kind,'PLAYER_BUFFER_SIZE_IN_SECOND',seconds+(kind==='RESUME'?2:0))})
+ });
+ stats.targetBuffer=seconds
+}
+function permitted(now){
+ var h=state.hours;
+ if(!h)return true;
+ now=now||new Date();var n=now.getHours()*60+now.getMinutes();
+ return h[0]<h[1]?n>=h[0]&&n<h[1]:n>=h[0]||n<h[1]
+}
+function checkHours(){
+ if(profile===2&&!permitted()&&(playing||$('h1').textContent!=='Kids'&&$('h1').textContent!=='PIN')){
+  cancel();if(playing)stop();kids()
+ }
+}
+setInterval(checkHours,5000);
+function hours(){
+ page(t('ساعات الأطفال','Kids hours'),settings,t('من ثم إلى بتوقيت الشاشة. مثال 08:00 إلى 20:30','From / until in TV time. Example 08:00 to 20:30'));
+ function clock(n){return ('0'+Math.floor(n/60)).slice(-2)+':'+('0'+n%60).slice(-2)}
+ var a=field('08:00',false,state.hours&&clock(state.hours[0])),b=field('20:30',false,state.hours&&clock(state.hours[1]));
+ add('OK',function(){
+  var times=[a.value,b.value];
+  if(times[0]===times[1]||!times.every(function(s){return /^([01]\d|2[0-3]):[0-5]\d$/.test(s)}))return say('HH:MM');
+  state.hours=times.map(function(s){return +s.slice(0,2)*60+Number(s.slice(3))});save();settings()
+ });
+ add('OFF',function(){delete state.hours;save();settings()})
+}
+function visible(list){
+ var u=user(),hidden=u.hidden||[],order=u.order||[];
+ if(!hidden.length&&!order.length)return list;
+ var exclude=Object.create(null);hidden.forEach(function(name){exclude[name]=1});
+ var buckets=Object.create(null),names=[];
+ list.forEach(function(x){
+  var g=x.group||'—';if(exclude[g])return;
+  if(!buckets[g]){buckets[g]=[];names.push(g)}buckets[g].push(x)
+ });
+ var out=[];order.concat(names).forEach(function(g){if(buckets[g]){buckets[g].forEach(function(x){out.push(x)});delete buckets[g]}});
+ return out
+}
+function categories(){
+ all(function(){
+  var u=user(),order=u.order||(u.order=[]),hidden=u.hidden||(u.hidden=[]),seen=Object.create(null);
+  order.forEach(function(g){seen[g]=1});
+  Object.keys(cache).forEach(function(type){cache[type].forEach(function(x){
+   var g=x.group||'—';if(!seen[g]){order.push(g);seen[g]=1}
+  })});
+  function draw(n){
+   page(t('التصنيفات','Categories'),home);
+   add(t('استعادة الافتراضي','Reset'),function(){u.order=[];u.hidden=[];save();home()});
+   order.forEach(function(g,i){add((hidden.indexOf(g)>=0?'× ':'✓ ')+g,function(){
+    page(g,function(){draw(i)});
+    add(hidden.indexOf(g)>=0?t('إظهار','Show'):t('إخفاء','Hide'),function(){toggle(hidden,g);draw(i)});
+    function move(j){order.splice(i,1);order.splice(j,0,g);save();draw(j)}
+    if(i)add('↑',function(){move(i-1)});
+    if(i<order.length-1)add('↓',function(){move(i+1)})
+   })});if(buttons[n+1])buttons[n+1].focus()
+  }draw(0)
+ })
+}
+function combine(lists){
+ var results=[],matches=Object.create(null);
+ lists.forEach(function(list){list.forEach(function(x){
+  if(x.type==='live'){
+   var name=JSON.stringify([x.title.trim().toLowerCase().replace(/\s+/g,' '),x.group||'']),first=matches[name];
+   if(first&&first.origin!==x.origin){
+    var url=streamUrl(x);
+    if(streamUrl(first)!==url&&first.backups.indexOf(url)<0)first.backups.push(url);
+    return
+   }
+   x.backups=[];matches[name]=x
+  }
+  results.push(x)
+ })});return results
+}
+function mergeSources(){
+ report=null;var idx=0,lists=[],missed=0;
+ function next(){
+  if(idx===state.sources.length){
+   if(!lists.length)return say(t('لا توجد مصادر متاحة','No sources available'));
+   cache={live:[],movie:[],series:[]};combine(lists).forEach(function(x){cache[x.type].push(x)});
+   source={id:'merged',name:t('كل الاشتراكات','All sources')};groupKey='merged';profile=0;info=null;xc=null;home();
+   if(missed)say(t('تعذر تحميل بعض القوائم','Some lists unavailable')+' '+missed);return
+  }
+  var s=state.sources[idx++],a,f,rows=[];
+  function failed(){missed++;next()}
+  function push(list){list.forEach(function(x){x.origin=s.id;x.provider=a;x.format=f;rows.push(x)})}
+  function finish(){if(rows.length)lists.push(rows);next()}
+  if(!s.fields){
+   if(s.direct){push([{id:'0',type:'live',title:s.name,url:s.url}]);return finish()}
+   return get(s.url,function(data,url){push(TV.parse(data,url));finish()},true,failed)
+  }
+  try{a=XC.account.apply(null,s.fields)}catch(e){return failed()}
+  get(a.api,function(auth){
+   try{f=XC.formatFor(auth)}catch(e){return failed()}
+   var kinds=['live','movie','series'];
+   function section(){
+    if(!kinds.length)return finish();
+    var type=kinds.shift(),prefix=type==='movie'?'vod':type,base=a.api+'&action=get_'+prefix,groups=Object.create(null);
+    function streams(){get(base+(type==='series'?'':'_streams'),function(data){push(TV.items(data,type,groups));section()},false,function(){missed++;section()})}
+    get(base+'_categories',function(data){if(Array.isArray(data))data.forEach(function(g){if(g)groups[g.category_id]=g.category_name});streams()},false,streams)
+   }section()
+  },false,failed)
+ }next()
+}
+function archivePage(x,prev){
+ var account=x.provider||xc;
+ get(account.api+'&action=get_simple_data_table&stream_id='+x.id,function(data){
+  page('Catch-up',prev);add(t('رجوع','Back'),prev);
+  (data.epg_listings||[]).forEach(function(e){
+   var start=Number(e.start_timestamp),end=Number(e.stop_timestamp||e.end_timestamp),m=/^(\d{4}-\d\d-\d\d) (\d\d):(\d\d)/.exec(e.start);
+   if(!m||Number(e.has_archive)!==1||!(end>start&&end<=Date.now()/1000))return;
+   var title=e.title;try{title=decodeURIComponent(escape(atob(title)))}catch(err){}
+   add(e.start+'  '+title,function(){
+    var item={type:'archive',id:key(x)+'-'+start,title:title,url:account.archive(x.id,m[1]+':'+m[2]+'-'+m[3],Math.ceil((end-start)/60))};
+    startArchive(item,prev)
+   })
+  });
+  if(buttons.length===1)say(t('لا توجد برامج مؤرشفة','No archive available'))
+ })
+}
+function startArchive(item,prev){start([item],0,prev,user().resume[key(item)]||0)}
+function scanPage(){
+ page(t('فحص القنوات','Channel check'),home,t('قناة واحدة في كل مرة. رجوع لإيقاف الفحص. الفشل قد يكون مؤقتًا.','One at a time. Back stops the scan. Failures may be temporary.'));
+ add(t('بدء الفحص','Start check'),function(){
+  if(!av)return say('AVPlay unavailable');
+  load('live',function(){
+   var rows=[];
+   cache.live.forEach(function(x){
+    rows.push(x);
+    (x.backups||[]).forEach(function(url,i){rows.push({type:'live',id:key(x)+'-alt'+i,title:x.title+' • Backup '+(i+1),url:url,probeOnly:true})})
+   });
+   page(t('جارٍ الفحص','Checking'),home);
+   scan={rows:rows,n:0,bad:[],scope:groupKey};add(t('إيقاف','Stop'),finishScan);probe()
+  })
+ });
+ if(report&&report.scope===groupKey)scanResults()
+}
+function scanResults(){
+ var r=report;
+ $('#detail').textContent=t('تم الفحص ','Checked ')+r.n+' / '+r.rows.length+'\n'+t('تعذّر التشغيل ','Failed ')+r.bad.length;
+ if(r.bad.length)add(t('عرض القنوات المتعثرة','Failed channels'),function(){browse(r.bad,scanPage)})
+}
+function closeProbe(){safe(function(){av.stop()});safe(function(){av.close()})}
+function finishScan(){
+ if(!scan)return;
+ var s=scan;scan=null;clearTimeout(s.timer);closeProbe();report=s;scanPage()
+}
+function probe(){
+ var s=scan;if(!s)return;
+ if(s.n>=s.rows.length)return finishScan();
+ var x=s.rows[s.n],closed=false;
+ $('#detail').textContent=(s.n+1)+' / '+s.rows.length+'\n'+x.title;
+ function settled(ok){
+  if(scan!==s||closed)return;
+  closed=true;clearTimeout(s.timer);closeProbe();if(!ok)s.bad.push(x);s.n++;
+  s.timer=setTimeout(probe,1000)
+ }
+ function failed(){settled(false)}
+ s.timer=setTimeout(failed,12000);
+ try{
+  av.open(streamUrl(x));av.setDisplayRect(0,0,320,180);av.setListener({onerror:failed,onstreamcompleted:failed,oncurrentplaytime:function(ms){if(ms>0)settled(true)}});
+  av.prepareAsync(function(){if(scan===s&&!closed)try{av.play()}catch(e){failed()}},failed)
+ }catch(e){failed()}
+}
+function bridgeForm(prev,receive,cancelPage){
+ page('Nader TV • HTTPS',cancelPage||prev,t('عنوان الكمبيوتر الموثوق ورمز خدمة التسجيل. لا تستخدم خدمة الريموت العادية.','Trusted computer host and companion code, not the remote PIN.'));
+ var host=field('tv.home',false,bridge&&bridge.host),code=field('10 digits',true);
+ add('OK',function(){
+  if(!/^[a-zA-Z0-9.-]+$/.test(host.value)||!/^\d{10}$/.test(code.value))return say('Host / PIN ?');
+  bridge={host:host.value,code:code.value};
+  if(!receive)return rpc('list',{},function(){prev()});
+  rpc('receive',{},function(data){
+   var s=data.source;
+   if(!s)return say(t('لا يوجد اشتراك جديد','Nothing pending'));
+   s.id='s'+Date.now();var address=s.fields?s.fields[0]:s.url;
+   if(!/^https?:\/\//i.test(address))return say('Invalid URL');
+   var origin=safe(function(){return new URL(address).origin});if(!origin)return say('Invalid URL');
+   page(s.name,prev,origin+'\n'+t('الحفظ على الشاشة غير مشفّر','Unencrypted TV storage'));
+   add(t('إلغاء','Cancel'),prev);add(t('دخول مرة واحدة','Use once'),function(){connect(s,false)});
+   add(t('دخول وحفظ','Use and save'),function(){connect(s,true)})
+  })
+ });
+ if(bridge)add(t('فصل','Disconnect'),function(){bridge=null;(cancelPage||prev)()})
+}
+function rpc(action,body,done){
+ cancel();var req=pending=new XMLHttpRequest();
+ body.code=bridge.code;
+ req.onerror=req.ontimeout=function(){if(pending===req){pending=null;say(t('راجع شهادة الكمبيوتر والاتصال','Check TLS and PC connection'))}};
+ req.onload=function(){
+  if(pending!==req)return;pending=null;
+  if(req.status!==200)return say('PC '+req.status+' • '+t('راجع الرمز أو المصدر أو التسجيل الجاري','Check code, source or running job'));
+  var value;try{value=JSON.parse(req.responseText)}catch(e){return say('Invalid response')}
+  done(value)
+ };
+ try{req.open('POST','https://'+bridge.host+':8766/'+action);req.timeout=12000;req.send(JSON.stringify(body))}catch(e){req.onerror()}
+}
+function capture(x,prev){
+ if(!bridge)return bridgeForm(function(){capture(x,prev)},false,prev);
+ page('DVR • '+x.title.slice(0,35),prev,t('سيُنقل رابط البث ببياناته إلى الكمبيوتر المقترن. سجّل المحتوى المسموح فقط.','Stream credentials go to your paired PC. Record only authorized content.')+'\n'+bridge.host);
+ add(t('إلغاء','Cancel'),prev);
+ [5,15,30,60,120].forEach(function(n){add('●  '+n+' min',function(){
+  rpc('record',{title:x.title,url:streamUrl(x),minutes:n},recordings)
+ })})
+}
+function recordings(){
+ if(!bridge)return bridgeForm(recordings,false,home);
+ rpc('list',{},function(data){
+  page('DVR',home,t('التشغيل من البداية أو آخر دقائق مسجّلة. حدّث القائمة بعد تكوين أول مقطع.','Start from beginning or replay captured minutes. Refresh after first segment.'));
+  add(t('تحديث','Refresh'),recordings);
+  data.jobs.forEach(function(job){add(job.title+' • '+job.status,function(){
+   page(job.title,recordings);add(t('تحديث','Refresh'),recordings);
+   if(job.status==='recording')add(t('إيقاف التسجيل','Stop recording'),function(){rpc('stop',{id:job.id},recordings)});
+   if(job.ready)[0,60,300,600].forEach(function(n){
+    add(n?'↶ '+n/60+' min':t('من البداية','From start'),function(){
+     start([{type:'recording',title:job.title,id:job.id+'-'+n,url:job.url+(n?'last'+n:'index')+'.m3u8'}],0,recordings,0)
+    })
+   })
+  })})
+ })
+}
 if(state.locked&&state.pin){profile=2;kids()}else sources();
