@@ -1,24 +1,8 @@
-<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=1920"><title>Nader TV</title>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=1920"><title>Nader TV</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#f5faff;font:32px Arial,sans-serif}main{background:radial-gradient(ellipse at top left,#15394e,#071321 65%);height:100vh;padding:6vh 9vw}header{color:#57edd3;direction:ltr;text-align:left;font:bold 38px Arial;letter-spacing:4px}h1{margin:4vh 0 2vh;font-size:54px}p,footer{color:#acc2d7}input,button{background:#183048;border:3px solid transparent;border-radius:16px;color:white;font:inherit;padding:16px 24px;margin:6px;width:100%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}input{direction:ltr;text-align:left}button:focus,input:focus{outline:none;border-color:#54f2cc;background:#214963}button:focus{background:#54f2cc;color:#05242c}#status{color:#ffce82}#box{max-width:1200px;margin:auto}footer{font-size:27px;margin-top:3vh}object,video{position:fixed;inset:0;top:0;left:0;width:100%;height:100%;z-index:-1}#notice{position:fixed;bottom:7%;right:7%;background:#081321dd;padding:20px;border-radius:12px} [hidden]{display:none!important}
-
-main{padding:4vh 9vw}h1{font-size:46px;margin:22px 0}input,button{padding:11px 23px;font-size:30px;margin:5px 0}footer,#status{font-size:26px;margin:14px 0;line-height:1.4}label{display:block;font-size:25px;color:#acc2d7;margin-top:6px}#version{float:right;color:#acc2d7;font:24px Arial;letter-spacing:0}#login{margin-top:18px}header{font-size:33px}
-</style>
-<body><object type="application/avplayer" id="player"></object><video hidden></video>
-<main><div id="box"><header><span id="version"></span>NADER / TV</header>
-<section id="setup"><div id="xt">
-<h1>تسجيل الدخول  ·  Xtream</h1>
-<label>عنوان السيرفر<input id="host" autocomplete="off" placeholder="https://tv.example.com"></label>
-<label>البورت (اختياري إذا كان في الرابط)<input id="port" inputmode="numeric" placeholder="8080"></label>
-<label>اسم المستخدم<input id="user" autocomplete="off"></label>
-<label>كلمة المرور<input id="pass" type="password" autocomplete="off"></label>
-<button id="login">دخول إلى القنوات المباشرة</button>
-<button id="remember">حفظ البيانات على الجهاز  ·  لا</button>
-<button id="switch">استخدام قائمة M3U أو رابط مباشر</button></div>
-<div id="links" hidden><h1>مصدر القنوات</h1><p>أدخل رابط القائمة أو البث المباشر من مزوّد الخدمة.</p>
-<input id="url" type="password" placeholder="https://…" autocomplete="off" aria-label="رابط المصدر">
-<button id="load">تحميل قائمة M3U</button><button id="live">تشغيل رابط مباشر أو HLS</button><button id="back">العودة إلى Xtream</button></div><button id="clear">مسح جميع بيانات الدخول والروابط</button>
-<footer>الحفظ المحلي غير مشفّر ويشمل روابط M3U تلقائيًا. استخدم HTTPS لحماية بياناتك أثناء النقل.</footer></section>
-<section hidden id="list"><h1 id="heading"></h1><div id="rows"></div><footer>↑ ↓ للتنقل　 •　 ← → للصفحات　 •　 OK للمشاهدة　 •　 رجوع لتغيير المصدر</footer></section>
-<p id="status" role="status"></p></div></main><div hidden id="notice">جارٍ الاتصال…</div>
-<script src="$WEBAPIS/webapis/webapis.js"></script><script src="account.js"></script><script src="app.js"></script></body></html>
+*{box-sizing:border-box}body{margin:0;font:29px Arial;color:white}main{height:100vh;padding:5vh 7vw;background:radial-gradient(ellipse at 12% 8%,#184759,#091826 54%,#060c16)}header{letter-spacing:6px;font:bold 35px Arial;color:#5ff2c5;direction:ltr}small{letter-spacing:0;float:right;font:26px Arial}h1{font-size:48px;margin:30px 0 20px}section{display:flex}article{width:63%;max-height:68vh;overflow:auto;padding:4px}aside{width:34%;margin-inline-start:3%;text-align:center;line-height:1.6;color:#aac5d2;padding:24px;white-space:pre-line}button,input{font:inherit;display:block;width:100%;border:2px solid transparent;padding:11px 20px;border-radius:13px;text-align:start;margin:0 0 9px;background:#183247;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}input{direction:ltr;background:#0d2638;border-color:#406379}input::placeholder{color:#b9c9d2}button:focus,input:focus{outline:0;background:#59edc1;color:#071521}input:focus::placeholder{color:#254745}img{height:34vh;max-width:100%;object-fit:contain;border-radius:16px}footer{position:absolute;bottom:5vh;color:#8ddccb}#toast{position:absolute;bottom:11%;left:7%;background:#081622ef;color:white;padding:18px;border-radius:12px;max-width:80%}object,video{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1}#sub{position:absolute;bottom:6%;width:100%;text-align:center;text-shadow:0 2px 5px black;font-size:42px}main.light{background:#eaf2f4;color:#132c40}.light button:not(:focus),.light input:not(:focus){background:#d4e3ea;color:#122b3d}.light aside,.light header,.light footer,.light input::placeholder{color:#225364}[hidden]{display:none!important}
+</style></head><body>
+<object type="application/avplayer"></object><video hidden></video>
+<main><header>NADER / TV <small id="device"></small></header><h1></h1><section><article></article><aside><img hidden alt=""><div id="detail"></div></aside></section><footer></footer></main>
+<div id="sub"></div><div id="toast" hidden></div>
+<script src="$WEBAPIS/webapis/webapis.js"></script><script src="account.js"></script><script src="core.js"></script><script src="app.js"></script></body></html>

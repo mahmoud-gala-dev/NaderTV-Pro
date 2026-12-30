@@ -1,0 +1,31 @@
+✔ V2 account regression (2.843207ms)
+✔ M3U metadata, relative paths and duplicate removal (0.685912ms)
+✔ HLS manifest treated as one channel (0.236706ms)
+✔ season sorting (1.109039ms)
+✔ large lists and filtering (110.362013ms)
+✔ invalid identifiers discarded (0.47137ms)
+✔ recent capped (0.404599ms)
+✔ login no credentials persisted (6.931198ms)
+✔ paging and remote (5.11798ms)
+✔ VOD resume after back (2.91794ms)
+✔ series episode autoplay (3.302739ms)
+✔ favorite and profile isolation (3.224201ms)
+✔ kids allowlist (2.936959ms)
+✔ bounded retry (3.275328ms)
+✔ back during reconnect (3.034476ms)
+✔ remote real HTTP pairing, validation, one-use command (85.281533ms)
+✔ secondary video failure leaves first stream active (2.773093ms)
+✔ mixed favorites channel navigation never opens a series (1.892628ms)
+✔ settings language and theme (1.998417ms)
+✔ old AVPlay callbacks ignored after exit (3.242328ms)
+✔ EPG action (5.279613ms)
+✔ empty playlist does not become playable (0.351318ms)
+✔ PIN verification and rejection (115.190709ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 576.697096

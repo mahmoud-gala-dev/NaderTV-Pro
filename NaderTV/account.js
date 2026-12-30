@@ -11,7 +11,7 @@
    var base=match[1]+match[2]+(port?':'+Number(port):'')+(match[4]||'').replace(/\/+$/,'').replace(/\/(player_api|get)\.php$/i,'');
    var u=encodeURIComponent(user),p=encodeURIComponent(pass);
    if([u,p].some(function(x){return x==='.'||x==='..'}))throw Error('بيانات غير صالحة.');
-   return {api:base+'/player_api.php?username='+u+'&password='+p,
+   return {media:function(type,id,ext){return base+'/'+type+'/'+u+'/'+p+'/'+id+'.'+ext},api:base+'/player_api.php?username='+u+'&password='+p,
      stream:function(id,format){return base+'/live/'+u+'/'+p+'/'+id+'.'+format}};
  }
  function formatFor(info){
