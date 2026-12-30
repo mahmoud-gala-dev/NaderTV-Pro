@@ -1,0 +1,10 @@
+node_modules/
+*.p12
+*.pem
+*.wgt
+*.tmg
+.env*
+.buildResult/
+*.log
+*.lic
+*.xml.bak
