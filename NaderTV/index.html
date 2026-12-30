@@ -1,0 +1,24 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=1920"><title>Nader TV</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f5faff;font:32px Arial,sans-serif}main{background:radial-gradient(ellipse at top left,#15394e,#071321 65%);height:100vh;padding:6vh 9vw}header{color:#57edd3;direction:ltr;text-align:left;font:bold 38px Arial;letter-spacing:4px}h1{margin:4vh 0 2vh;font-size:54px}p,footer{color:#acc2d7}input,button{background:#183048;border:3px solid transparent;border-radius:16px;color:white;font:inherit;padding:16px 24px;margin:6px;width:100%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}input{direction:ltr;text-align:left}button:focus,input:focus{outline:none;border-color:#54f2cc;background:#214963}button:focus{background:#54f2cc;color:#05242c}#status{color:#ffce82}#box{max-width:1200px;margin:auto}footer{font-size:27px;margin-top:3vh}object,video{position:fixed;inset:0;top:0;left:0;width:100%;height:100%;z-index:-1}#notice{position:fixed;bottom:7%;right:7%;background:#081321dd;padding:20px;border-radius:12px} [hidden]{display:none!important}
+
+main{padding:4vh 9vw}h1{font-size:46px;margin:22px 0}input,button{padding:11px 23px;font-size:30px;margin:5px 0}footer,#status{font-size:26px;margin:14px 0;line-height:1.4}label{display:block;font-size:25px;color:#acc2d7;margin-top:6px}#version{float:right;color:#acc2d7;font:24px Arial;letter-spacing:0}#login{margin-top:18px}header{font-size:33px}
+</style>
+<body><object type="application/avplayer" id="player"></object><video hidden></video>
+<main><div id="box"><header><span id="version"></span>NADER / TV</header>
+<section id="setup"><div id="xt">
+<h1>تسجيل الدخول  ·  Xtream</h1>
+<label>عنوان السيرفر<input id="host" autocomplete="off" placeholder="https://tv.example.com"></label>
+<label>البورت (اختياري إذا كان في الرابط)<input id="port" inputmode="numeric" placeholder="8080"></label>
+<label>اسم المستخدم<input id="user" autocomplete="off"></label>
+<label>كلمة المرور<input id="pass" type="password" autocomplete="off"></label>
+<button id="login">دخول إلى القنوات المباشرة</button>
+<button id="remember">حفظ البيانات على الجهاز  ·  لا</button>
+<button id="switch">استخدام قائمة M3U أو رابط مباشر</button></div>
+<div id="links" hidden><h1>مصدر القنوات</h1><p>أدخل رابط القائمة أو البث المباشر من مزوّد الخدمة.</p>
+<input id="url" type="password" placeholder="https://…" autocomplete="off" aria-label="رابط المصدر">
+<button id="load">تحميل قائمة M3U</button><button id="live">تشغيل رابط مباشر أو HLS</button><button id="back">العودة إلى Xtream</button></div><button id="clear">مسح جميع بيانات الدخول والروابط</button>
+<footer>الحفظ المحلي غير مشفّر ويشمل روابط M3U تلقائيًا. استخدم HTTPS لحماية بياناتك أثناء النقل.</footer></section>
+<section hidden id="list"><h1 id="heading"></h1><div id="rows"></div><footer>↑ ↓ للتنقل　 •　 ← → للصفحات　 •　 OK للمشاهدة　 •　 رجوع لتغيير المصدر</footer></section>
+<p id="status" role="status"></p></div></main><div hidden id="notice">جارٍ الاتصال…</div>
+<script src="$WEBAPIS/webapis/webapis.js"></script><script src="account.js"></script><script src="app.js"></script></body></html>
