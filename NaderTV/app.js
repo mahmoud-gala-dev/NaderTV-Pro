@@ -10,8 +10,9 @@ try{state=JSON.parse(localStorage.getItem('v3')||'{}');if(!state.sources){
  if(state.sources.length){localStorage.setItem('v3',JSON.stringify(state));localStorage.removeItem('xc');localStorage.removeItem('source')}
 }}catch(e){}
 state.sources=state.sources||[];state.users=state.users||[{}, {}, {}];
-function save(){try{localStorage.setItem('v3',JSON.stringify(state))}catch(e){say('Storage unavailable')}}
+function save(){try{localStorage.setItem('v3',JSON.stringify(state))}catch(e){say(t('التخزين غير متاح','Storage unavailable'))}}
 function t(ar,en){return state.en?en:ar}
+function rangeText(from,to,total){return '\u2066'+from+' – '+to+' / '+total+'\u2069'}
 function say(s){clearTimeout(notice);toast.textContent=s;toast.hidden=!s;notice=setTimeout(function(){toast.hidden=true},4200)}
 function cancel(){if(pending){var r=pending;pending=null;r.abort()}}
 function clock(){
@@ -83,6 +84,7 @@ function control(tag){
  var b=document.createElement(tag);area.appendChild(b);buttons.push(b);if(buttons.length===1)b.focus();return b
 }
 function add(label,fn){var b=control('button');b.textContent=label;b.onclick=fn;return b}
+function addPrimary(label,fn){var b=add(label,fn);if(!b.dataset)b.dataset={};b.dataset.primary='1';return b}
 function field(label,secret,val){var b=control('input');b.title=label;b.type=secret?'password':'text';b.placeholder=label;b.autocomplete='off';b.value=val||'';return b}
 function get(url,done,plain,fail){
  cancel();var r=pending=new XMLHttpRequest();stats.requests++;say(t('جارٍ التحميل…','Loading…'));
@@ -128,11 +130,11 @@ function form(link){
  var button=add(t('الحفظ  ·  لا','Save  ·  Off'),function(){keep=!keep;button.textContent=keep?t('الحفظ  ·  نعم','Save  ·  On'):t('الحفظ  ·  لا','Save  ·  Off')});
  function submit(direct){
   var s={id:'s'+Date.now(),name:name.value.trim()||(link?'M3U':'Xtream')+' '+(state.sources.length+1)};
-  if(link){s.url=host.value.trim();s.direct=direct;if(!/^https?:\/\/[^\s]+$/i.test(s.url))return say('HTTP / HTTPS only')}
+  if(link){s.url=host.value.trim();s.direct=direct;if(!/^https?:\/\/[^\s]+$/i.test(s.url))return say(t('روابط HTTP أو HTTPS فقط','HTTP or HTTPS only'))}
   else s.fields=[host.value,port.value,userName.value,password.value];
   connect(s,keep)
  }
- add(link?t('تحميل القائمة','Load playlist'):t('تسجيل الدخول','Sign in'),function(){submit(false)});
+ addPrimary(link?t('تحميل القائمة','Load playlist'):t('تسجيل الدخول','Sign in'),function(){submit(false)});
  if(link)add(t('بث مباشر','Direct stream'),function(){submit(true)})
 }
 function connect(s,keep){
@@ -146,7 +148,7 @@ function connect(s,keep){
   try{xc=XC.account.apply(null,s.fields)}catch(e){return say(e.message)}
   get(xc.api,function(data){try{format=XC.formatFor(data)}catch(e){return say(e.message)}info=data.user_info;ready()})
  }else if(s.direct){cache.live=[{id:'0',type:'live',url:s.url,title:s.name}];ready()}
- else get(s.url,function(data,url){cache.live=TV.parse(data,url);if(!cache.live.length)return say('M3U ?');ready()},true)
+ else get(s.url,function(data,url){cache.live=TV.parse(data,url);if(!cache.live.length)return say(t('تعذّر قراءة القائمة. راجع الرابط أو صيغة M3U','Could not read the playlist. Check the link or the M3U format'));ready()},true)
 }
 function home(){
  if(profile===2)return kids();
@@ -196,7 +198,7 @@ function select(a,keys){
 function search(a,prev){
  var timer;
  page(t('بحث','Search'),prev);var q=field(t('اسم القناة أو العمل','Title'));
- var go=add(t('عرض النتائج','Show results'),function(){
+ var go=addPrimary(t('عرض النتائج','Show results'),function(){
   clearTimeout(timer);var result=TV.filter(a,q.value);
   if(!result.length)return say(t('لا توجد نتائج. جرّب كتابة جزء من الاسم.','No results. Try a shorter query.'));
   browse(result,prev)
@@ -220,7 +222,8 @@ function browse(a,prev,offset,focus){
   page(t('القائمة فارغة','Nothing here yet'),prev,t('ارجع للقائمة السابقة لاختيار محتوى آخر.','Go back to choose another list.'));
   add(t('رجوع','Back'),prev);return
  }
- page((a.length?offset+1:0)+' – '+Math.min(offset+6,a.length)+' / '+a.length,prev,t('← →  تغيير الصفحة','← →  Page'));
+ var range=rangeText(a.length?offset+1:0,Math.min(offset+6,a.length),a.length);
+ page(range,prev,t('← →  تغيير الصفحة','← →  Page'));
  $('footer').textContent=t('← →  الصفحات    •    OK  التفاصيل    •    رجوع','← → Pages   •   OK Details   •   Return');
  add(t('بحث / التصنيفات','Search / categories'),function(){
   page(t('تصفية','Filter'),again);
@@ -234,7 +237,7 @@ function browse(a,prev,offset,focus){
  });
  zone='browse';
  buttons[(focus||0)+1].focus();
- $('h1').textContent=t('تصفّح','Browse')+'    '+(offset+1)+' – '+Math.min(offset+6,a.length)+' / '+a.length;
+ $('h1').textContent=t('تصفّح','Browse')+'    '+range;
  area.turn=function(n){var j=offset+6*n;if(j>=0&&j<a.length)browse(a,prev,j)}
 }
 function art(x){
@@ -263,7 +266,7 @@ function details(a,i,prev){
  }
  if(x.type!=='episode'&&!x.probeOnly){
   ['fav','later'].forEach(function(f,j){add((u[f].indexOf(k)>=0?'− ':'+ ')+(j?t('لاحقًا','Watch later'):t('المفضلة','Favorites')),function(){toggle(u[f],k);again()})});
-  if(profile!==2&&xc&&!x.origin)add(((state.allowed||[]).indexOf(groupKey+'/'+k)>=0?'− ':'+ ')+'Kids',function(){toggle(state.allowed||(state.allowed=[]),groupKey+'/'+k);again()})
+  if(profile!==2&&(xc||x.provider)&&!x.origin)add(((state.allowed||[]).indexOf(groupKey+'/'+k)>=0?'− ':'+ ')+'Kids',function(){toggle(state.allowed||(state.allowed=[]),groupKey+'/'+k);again()})
  }
  if(x.type==='live'&&av&&a.length>1&&(!info||!Number(info.max_connections)||Number(info.max_connections)>1))add('PiP / 50:50  ·  Beta',function(){dual(a,i,again)});
  if(x.type==='live'&&previous&&a.indexOf(previous)>=0)add(t('القناة السابقة','Last channel'),function(){start(a,a.indexOf(previous),again,0)});
@@ -274,7 +277,7 @@ function details(a,i,prev){
  if(x.type==='live'&&(x.provider||xc))add(t('دليل البرامج','Program guide'),function(){
   get((x.provider||xc).api+'&action=get_short_epg&stream_id='+x.id+'&limit=8',function(data){
    page('EPG',again);add(t('رجوع','Back'),again);
-   (data.epg_listings||[]).forEach(function(e){var title=e.title;try{title=decodeURIComponent(escape(atob(title)))}catch(err){}add(e.start+'   '+title,again)})
+   (data.epg_listings||[]).forEach(function(e){var title=e.title;try{title=decodeURIComponent(escape(atob(title)))}catch(err){}add(String(e.start).slice(0,16)+'   '+title,again)})
   })
  })
 }
@@ -283,7 +286,7 @@ function streamUrl(x){return x.url||(x.provider||xc).media(x.type==='live'?'live
 function dual(a,i,prev){
  page(t('اختر القناة الثانية','Choose second channel'),prev,t('تجريبي. يتطلب اتصالين ودعم تشغيل فيديوهين.','Experimental. Requires two connections and dual decoding.'));
  var q=field(t('ابحث عن القناة','Find channel'));
- add(t('عرض النتائج','Show'),function(){
+ addPrimary(t('عرض النتائج','Show'),function(){
   var matches=TV.filter(a,q.value).filter(function(x){return x!==a[i]&&x.type==='live'});
   page('PiP / 2',prev);
   add(t('رجوع','Back'),prev);
@@ -442,7 +445,7 @@ function mediaKey(k){
      var position=p.shiftAt===undefined?p.ms:p.shiftAt;
      if(!(position>=range[0]&&position<=range[1]))position=range[1]-1000;
      var target=Math.max(range[0]+1000,Math.min(range[1]-1000,position+(k===39?30000:-30000)));
-     if(av)av.seekTo(target,function(){},function(){p.shiftAt=undefined;say('DVR unavailable')});
+     if(av)av.seekTo(target,function(){},function(){p.shiftAt=undefined;say(t('الإرجاع غير متاح','Rewind unavailable'))});
      else video.currentTime=target/1000;
      p.shiftAt=target;say('Ⅱ   −'+Math.round((range[1]-target)/1000)+' s');return
     }
@@ -461,8 +464,8 @@ function mediaKey(k){
 }
 function pinPage(create,done,prev){
  page('PIN',prev);var f=field('PIN  ·  4–8',true);
- add('OK',function(){
-  if(!/^\d{4,8}$/.test(f.value)||!window.crypto||!window.crypto.subtle)return say('PIN / Web Crypto unavailable');
+ addPrimary('OK',function(){
+  if(!/^\d{4,8}$/.test(f.value)||!window.crypto||!window.crypto.subtle)return say(t('الرمز يحتاج دعم Web Crypto','PIN needs Web Crypto support'));
   var salt=create?Array.from(crypto.getRandomValues(new Uint8Array(16))):state.pin.salt;
   if(f.disabled)return;f.disabled=true;var code=new Uint8Array(f.value.split('').map(Number));f.value='';
   var current=buttons;
@@ -472,8 +475,8 @@ function pinPage(create,done,prev){
    if(current!==buttons)return;
    f.disabled=false;var digest=Array.from(new Uint8Array(bits)).join('.');
    if(create){state.pin={salt:salt,digest:digest};save()}
-   if(digest===state.pin.digest)done();else say('PIN ?')
-  }).catch(function(){f.disabled=false;say('PIN unavailable')})
+   if(digest===state.pin.digest)done();else say(t('رمز غير صحيح','Wrong PIN'))
+  }).catch(function(){f.disabled=false;say(t('تعذّر التحقق من الرمز','Could not verify the PIN'))})
  })
 }
 function kids(){
@@ -513,15 +516,15 @@ function pair(){
  page('Remote',settings,t('شغّل خدمة الريموت على الكمبيوتر وأدخل عنوانه والرمز المؤقت على شبكة منزلية موثوقة.','Start remote on your PC. Enter its LAN IP and session code on a trusted LAN.'));
  if(remote)add(t('قطع الاتصال','Disconnect'),function(){clearInterval(remote);remote=null;settings()});
  var ip=field('192.168.1.10'),code=field('Code',true);
- add('OK',function(){
-  if(!/^(192\.168|10\.\d{1,3}|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}$/.test(ip.value)||!/^\d{8}$/.test(code.value))return say('IP / Code ?');
+ addPrimary('OK',function(){
+  if(!/^(192\.168|10\.\d{1,3}|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}$/.test(ip.value)||!/^\d{8}$/.test(code.value))return say(t('عنوان الكمبيوتر أو الرمز غير صالح','Invalid address or code'));
   var url='http://'+ip.value+':8765/',token=code.value,waiting=false;
   clearInterval(remote);settings();
   var handle=remote=setInterval(function(){
    if(waiting||remote!==handle)return;
    var r=new XMLHttpRequest();waiting=true;r.open('POST',url+'poll');r.timeout=3500;
    r.onloadend=function(){waiting=false;if(remote!==handle)return;
-    if(r.status!==200){clearInterval(handle);remote=null;return say('Remote offline')}
+    if(r.status!==200){clearInterval(handle);remote=null;return say(t('انقطع اتصال الريموت','Phone remote disconnected'))}
     if(r.responseText)keyPress(Number(r.responseText))
    };r.send(token)
   },450)
@@ -532,6 +535,7 @@ function keyPress(k){
  if(scan)return;
  if(playing)return mediaKey(k);
  var b=document.activeElement,i=buttons.indexOf(b);
+ if(b.tagName==='INPUT'&&k===13){var primary=buttons.filter(function(x){return x.dataset.primary})[0];(primary||buttons[i+1]||b).focus();return}
  if(zone==='tiles'&&k>=37&&k<=40){
   var delta=k===38?-2:k===40?2:((k===39)===!!state.en?1:-1);
   if(Math.abs(delta)===1&&Math.floor((i+delta)/2)!==Math.floor(i/2))return;
@@ -546,7 +550,7 @@ document.addEventListener('keydown',function(e){
  var k=e.keyCode;if([8,27,10009,37,38,39,40,13].indexOf(k)<0)return;
  if(!playing&&k===8)return;
  if(playing&&e.repeat&&(k===37||k===39)&&playing.a[playing.i].type==='live'&&!playing.paused){e.preventDefault();return}
- if(!playing&&document.activeElement.tagName==='INPUT'&&[13,37,39].indexOf(k)>=0)return;
+ if(!playing&&document.activeElement.tagName==='INPUT'&&[37,39].indexOf(k)>=0)return;
  e.preventDefault();keyPress(k)
 });
 document.addEventListener('visibilitychange',function(){if(document.hidden){if(scan)finishScan();cancel();stop();clearInterval(remote);remote=null}});
@@ -584,9 +588,9 @@ function hours(){
  page(t('ساعات الأطفال','Kids hours'),settings,t('من ثم إلى بتوقيت الشاشة. مثال 08:00 إلى 20:30','From / until in TV time. Example 08:00 to 20:30'));
  function clock(n){return ('0'+Math.floor(n/60)).slice(-2)+':'+('0'+n%60).slice(-2)}
  var a=field('08:00',false,state.hours&&clock(state.hours[0])),b=field('20:30',false,state.hours&&clock(state.hours[1]));
- add('OK',function(){
+ addPrimary('OK',function(){
   var times=[a.value,b.value];
-  if(times[0]===times[1]||!times.every(function(s){return /^([01]\d|2[0-3]):[0-5]\d$/.test(s)}))return say('HH:MM');
+  if(times[0]===times[1]||!times.every(function(s){return /^([01]\d|2[0-3]):[0-5]\d$/.test(s)}))return say(t('اكتب الوقت بنظام 24 ساعة مثل 08:00','Use 24-hour time such as 08:00'));
   state.hours=times.map(function(s){return +s.slice(0,2)*60+Number(s.slice(3))});save();settings()
  });
  add('OFF',function(){delete state.hours;save();settings()})
@@ -676,7 +680,7 @@ function archivePage(x,prev){
    var start=Number(e.start_timestamp),end=Number(e.stop_timestamp||e.end_timestamp),m=/^(\d{4}-\d\d-\d\d) (\d\d):(\d\d)/.exec(e.start);
    if(!m||Number(e.has_archive)!==1||!(end>start&&end<=Date.now()/1000))return;
    var title=e.title;try{title=decodeURIComponent(escape(atob(title)))}catch(err){}
-   add(e.start+'  '+title,function(){
+   add(String(e.start).slice(0,16)+'  '+title,function(){
     var item={type:'archive',id:key(x)+'-'+start,title:title,url:account.archive(x.id,m[1]+':'+m[2]+'-'+m[3],Math.ceil((end-start)/60))};
     startArchive(item,prev)
    })
@@ -688,7 +692,7 @@ function startArchive(item,prev){start([item],0,prev,user().resume[key(item)]||0
 function scanPage(){
  page(t('فحص القنوات','Channel check'),home,t('قناة واحدة في كل مرة. رجوع لإيقاف الفحص. الفشل قد يكون مؤقتًا.','One at a time. Back stops the scan. Failures may be temporary.'));
  add(t('بدء الفحص','Start check'),function(){
-  if(!av)return say('AVPlay unavailable');
+  if(!av)return say(t('فحص القنوات يعمل على شاشة Tizen فقط','Channel check runs on the Tizen screen only'));
   load('live',function(){
    var rows=[];
    cache.live.forEach(function(x){
@@ -731,8 +735,8 @@ function probe(){
 function bridgeForm(prev,receive,cancelPage){
  page('Nader TV • HTTPS',cancelPage||prev,t('عنوان الكمبيوتر الموثوق ورمز خدمة التسجيل. لا تستخدم خدمة الريموت العادية.','Trusted computer host and companion code, not the remote PIN.'));
  var host=field('tv.home',false,bridge&&bridge.host),code=field('10 digits',true);
- add('OK',function(){
-  if(!/^[a-zA-Z0-9.-]+$/.test(host.value)||!/^\d{10}$/.test(code.value))return say('Host / PIN ?');
+ addPrimary('OK',function(){
+  if(!/^[a-zA-Z0-9.-]+$/.test(host.value)||!/^\d{10}$/.test(code.value))return say(t('اسم الكمبيوتر أو الرمز غير صالح','Invalid host or code'));
   bridge={host:host.value,code:code.value};
   if(!receive)return rpc('list',{},function(){prev()});
   rpc('receive',{},function(data){
@@ -754,8 +758,8 @@ function rpc(action,body,done){
  req.onerror=req.ontimeout=function(){if(pending===req){pending=null;say(t('راجع شهادة الكمبيوتر والاتصال','Check TLS and PC connection'))}};
  req.onload=function(){
   if(pending!==req)return;pending=null;
-  if(req.status!==200)return say('PC '+req.status+' • '+t('راجع الرمز أو المصدر أو التسجيل الجاري','Check code, source or running job'));
-  var value;try{value=JSON.parse(req.responseText)}catch(e){return say('Invalid response')}
+  if(req.status!==200)return say(t('الكمبيوتر رد بخطأ','The PC returned an error')+' '+req.status+' • '+t('راجع الرمز أو المصدر أو التسجيل الجاري','Check code, source or running job'));
+  var value;try{value=JSON.parse(req.responseText)}catch(e){return say(t('رد غير مفهوم من الكمبيوتر','Unexpected reply from the PC'))}
   done(value)
  };
  try{req.open('POST','https://'+bridge.host+':8766/'+action);req.timeout=12000;req.send(JSON.stringify(body))}catch(e){req.onerror()}

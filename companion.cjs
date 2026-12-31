@@ -33,7 +33,9 @@ function service({code,origins,root,base}){
   const folder=path.join(root,dir.name),file=path.join(folder,'index.m3u8')
   if(!fs.existsSync(file)||!fs.lstatSync(file).isFile())continue
   const stat=fs.statSync(file)
-  sessions.set(randomBytes(16).toString('hex'),{folder,title:'DVR '+stat.mtime.toISOString(),status:'saved'})
+  const pad=n=>String(n).padStart(2,'0')
+  const title='DVR '+stat.mtime.getFullYear()+'-'+pad(stat.mtime.getMonth()+1)+'-'+pad(stat.mtime.getDate())+' '+pad(stat.mtime.getHours())+':'+pad(stat.mtime.getMinutes())
+  sessions.set(randomBytes(16).toString('hex'),{folder,title,status:'saved'})
  }
  return function(req,res){
   function send(n,data={},type='application/json'){
