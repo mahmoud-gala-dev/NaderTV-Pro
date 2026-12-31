@@ -1,11 +1,11 @@
-Nader TV 4.0 | نسخة تجريبية لشاشات Samsung Tizen
+Nader TV 5.0 | نسخة تجريبية لشاشات Samsung Tizen
 هذا مشروع مصدر، ولا يتضمن اشتراكًا أو قنوات. يلزم توقيعه على الكمبيوتر لشاشتك.
 ١. فك الضغط على الكمبيوتر. ثبّت Tizen Studio ومن Package Manager أضف Samsung TV Extension و Samsung Certificate Extension.
 ٢. وصّل الجهازين بالشبكة نفسها. في ويندوز شغّل ipconfig واقرأ IPv4 للمحول المتصل بالشبكة.
 ٣. افتح Smart Hub ثم Apps ثم App Settings وأدخل 12345. في بعض الإصدارات أدخل الأرقام داخل Apps مباشرة. فعّل Developer Mode وأدخل عنوان الكمبيوتر ثم أعد تشغيل التلفزيون.
 ٤. من Tools ثم Device Manager ثم Remote Device Manager أضف عنوان التلفزيون، واتصل به.
 ٥. في Tools ثم Certificate Manager أنشئ ملف Samsung TV عبر حساب سامسونج، وأنشئ شهادة المؤلف والموزع وأضف DUID للتلفزيون المتصل. احتفظ بالشهادة وكلمة السر. من Device Manager اختر Permit to install applications للجهاز إذا ظهر الخيار.
-٦. افتح File ثم Import ثم Existing Projects into Workspace وحدد مجلد NaderTV. إن لم يتعرف عليه المحرر أنشئ مشروع TV Web من قالب Basic، وانسخ ملفات index.html وapp.js وcore.js وaccount.js وicon.png وconfig.xml إلى الجذر مع الاحتفاظ بمعرّفي التطبيق والحزمة اللذين أنشأهما المحرر داخل config.xml.
+٦. افتح File ثم Import ثم Existing Projects into Workspace وحدد مجلد NaderTV. إن لم يتعرف عليه المحرر أنشئ مشروع TV Web من قالب Basic، وانسخ ملفات index.html وtv.css وapp.js وcore.js وaccount.js وicon.png وconfig.xml إلى الجذر مع الاحتفاظ بمعرّفي التطبيق والحزمة اللذين أنشأهما المحرر داخل config.xml.
 ٧. حدد التلفزيون ثم اضغط بزر الفأرة الأيمن على المشروع واختر Run As ثم Tizen Web Application.
 ٨. اختر تسجيل الدخول عبر Xtream. اكتب الرابط والبورت واسم المستخدم وكلمة المرور من مزوّدك. مثال توضيحي فقط
 https://tv.example.com

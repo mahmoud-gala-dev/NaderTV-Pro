@@ -140,3 +140,88 @@ test('paused live seeks inside provider window without changing channel',()=>{
  c.keyPress(13);c.keyPress(37);assert.equal(c.av.seek,70000);c.keyPress(37);assert.equal(c.av.seek,41000)
  assert.equal(c.playing.i,0)
 })
+test('Arabic search ignores diacritics, tatweel and numeral variants',()=>{
+ const list=[{title:'أَخْبـار ٢٤'}, {title:'موسيقى'}]
+ assert.equal(TV.filter(list,'اخبار 24')[0],list[0]);assert.equal(TV.filter(list,'موسيقي')[0],list[1])
+})
+test('Arabic and English tile navigation keeps to current row',()=>{
+ const c=setup(),focus=()=>c.buttons.indexOf(c.document.activeElement)
+ c.keyPress(37);assert.equal(focus(),1);c.keyPress(37);assert.equal(focus(),1)
+ c.keyPress(40);assert.equal(focus(),3);c.keyPress(38);assert.equal(focus(),1)
+ c.state.en=true;c.homeFocus=0;c.home();c.keyPress(39);assert.equal(focus(),1)
+})
+test('down moves across page boundary and empty list can exit',()=>{
+ const c=setup();c.buttons[0].click();c.buttons[6].focus();c.keyPress(40);assert.equal(c.document.activeElement.textContent,'TV6')
+ c.browse([],c.home);assert.equal(c.buttons.length,1);c.keyPress(13);assert.equal(c.zone,'tiles')
+})
+test('last channel shortcut only after playback and survives return',()=>{
+ const c=setup();c.buttons[0].click();c.keyPress(13);assert(!c.user().last);c.keyPress(13);c.stop();c.home()
+ assert.match(c.buttons[0].textContent,/TV0/);c.buttons[0].click();assert.match(c.av.url,/1.m3u8$/)
+ c.stop();c.cache.live[0].title='Renamed';c.buttons[0].click();assert(!c.playing);assert(!c.user().last)
+})
+test('cold start, stall and pause have different thresholds',()=>{
+ const c=setup()
+ assert(!c.shouldRestart(15000,0,0,false,false));assert(c.shouldRestart(22000,0,0,false,false))
+ assert(!c.shouldRestart(30000,0,0,true,true));assert(c.shouldRestart(9000,0,0,true,false))
+ c.state.mode='stable';assert(!c.shouldRestart(9000,0,0,true,false))
+ c.state.mode='sports';assert(c.shouldRestart(6000,0,0,true,false))
+})
+test('offline waiting does not spend retries, online restores once',()=>{
+ const c=setup();c.navigator.onLine=false;c.buttons[0].click();c.keyPress(13);c.keyPress(13)
+ const p=c.playing;assert(p.waiting);assert(!c.av.url);c.navigator.onLine=true;c.resumeOnline(p);let serial=p.serial
+ c.resumeOnline(p);assert.equal(serial,p.serial);assert.equal(c.stats.retries,0);assert(c.av.url)
+ c.offlineWait(p);c.keyPress(27);c.resumeOnline(p);assert(!c.playing)
+})
+test('stable minute renews recovery budget',()=>{
+ const c=setup();let now=100;c.Date={now:()=>now}
+ c.buttons[0].click();c.keyPress(13);c.keyPress(13);c.av.l.onerror();c.retry();assert.equal(c.playing.tries,1)
+ now+=61000;c.av.l.oncurrentplaytime(62000);assert.equal(c.playing.tries,0)
+})
+test('backup chosen first on revisit after primary failure',()=>{
+ const c=setup(),x={id:1,type:'live',title:'A',url:'https://one.invalid',backups:['https://two.invalid']}
+ c.start([x],0,c.home,0);c.av.l.onerror();c.retry();c.stop();c.start([x],0,c.home,0)
+ assert.equal(c.av.url,x.backups[0]);assert.equal(c.stats.switches,1);assert(!c.store.v3.includes('invalid'))
+})
+test('sports and stability buffers differ, quality respects network pressure',()=>{
+ const c=setup();c.state.mode='sports';c.tune(c.av,'a.m3u8',0);let b=c.stats.targetBuffer
+ c.state.mode='stable';c.tune(c.av,'a.m3u8',0);assert(c.stats.targetBuffer>b)
+ c.state.mode='high';c.tune(c.av,'a.m3u8',0);assert.equal(c.stats.startRate,'HIGHEST')
+ c.tune(c.av,'a.m3u8',1);assert.equal(c.stats.startRate,'LOWEST')
+ c.state.mode='economy';c.tune(c.av,'a.m3u8',0);assert.equal(c.stats.startRate,'LOWEST')
+})
+test('1000 channel switches avoid rebuilding menus and retain bounded history',()=>{
+ const c=setup();let menus=0
+ c.buttons[0].click();c.start(c.cache.live,0,()=>menus++,0)
+ for(let i=0;i<1000;i++)c.keyPress(39)
+ assert.equal(c.playing.i,1000%12);assert.equal(menus,0);assert.equal(c.user().history.length,12);c.stop();assert(!c.playing)
+})
+test('CSS and scripts referenced by widget are packaged',()=>{
+ const html=fs.readFileSync('NaderTV/index.html','utf8')
+ for(const [,file] of html.matchAll(/(?:src|href)="([^"$]+)"/g))assert(fs.existsSync('NaderTV/'+file))
+ assert(html.includes('tv.css'))
+})
+test('100k-title Arabic search returns exact rows on cold and warm passes',()=>{
+ const rows=Array.from({length:100000},(_,i)=>({title:'أخبار اليوم '+i}))
+ for(const pass of ['cold','warm']){
+  const before=performance.now()
+  const matches=TV.filter(rows,'اخبار اليوم ٩٩٩٩٩')
+  console.log('100k filter '+pass+': '+(performance.now()-before).toFixed(1)+' ms')
+  assert.equal(matches.length,1);assert.equal(matches[0],rows[99999])
+ }
+})
+test('100 offline cycles reject obsolete callbacks without exhausting retries',()=>{
+ const c=setup();c.buttons[0].click();c.keyPress(13);c.keyPress(13)
+ const p=c.playing
+ for(let i=0;i<100;i++){
+  const previous=c.av.l;c.navigator.onLine=false;c.offlineWait(p)
+  c.navigator.onLine=true;c.resumeOnline(p);previous.onerror();previous.onstreamcompleted()
+  assert.equal(c.playing,p);assert.equal(p.waiting,false)
+ }
+ assert.equal(c.stats.retries,0);assert.equal(c.stats.failures,0);c.stop()
+})
+test('quality overlay reports supported video fields without including URL',()=>{
+ const c=setup();c.av.getCurrentStreamInfo=()=>[{type:'VIDEO',extra_info:'{"Width":1920,"Height":1080}'}]
+ c.av.getStreamingProperty=()=>6000000;c.state.overlay=true
+ c.buttons[0].click();c.keyPress(13);c.keyPress(13)
+ assert.match(c.nodes['#toast'].textContent,/1920×1080/);assert(!c.nodes['#toast'].textContent.includes('fake'));c.stop()
+})

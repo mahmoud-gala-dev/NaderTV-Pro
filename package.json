@@ -1,6 +1,6 @@
 {
   "name": "nadertv-pro",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "private": true,
   "scripts": {
     "test": "node --test test.cjs companion.test.cjs",

@@ -38,10 +38,23 @@
    items(e[k],'episode').forEach(function(x,i){x.title='S'+k+' · E'+(i+1)+'   '+x.title;a.push(x)});
   });return a;
  }
+ function normalize(s){
+  s=s.trim().toLowerCase();
+  if(/[\u0640\u064b-\u065f\u0670]/.test(s))s=s.replace(/[\u0640\u064b-\u065f\u0670]/g,'');
+  if(/[أإآٱ]/.test(s))s=s.replace(/[أإآٱ]/g,'ا');
+  if(s.indexOf('ى')!==-1)s=s.replace(/ى/g,'ي');
+  if(/[٠-٩]/.test(s))s=s.replace(/[٠-٩]/g,function(c){return c.charCodeAt(0)-1632});
+  return /\s\s/.test(s)?s.replace(/\s+/g,' '):s
+ }
+ function match(x,q){
+  if(!q)return true;
+  if(x.searchTitle===undefined)x.searchTitle=normalize(x.title);
+  return x.searchTitle.indexOf(q)>=0
+ }
  function filter(list,q,group){
-  q=q.trim().toLowerCase();
-  return list.filter(function(x){return (!group||x.group===group)&&x.title.toLowerCase().indexOf(q)>=0});
+  q=normalize(q);
+  return list.filter(function(x){return (!group||x.group===group)&&match(x,q)});
  }
  function recent(arr,key){return [key].concat(arr.filter(function(k){return k!==key})).slice(0,60)}
- root.TV={parse:parse,items:items,episodes:episodes,filter:filter,recent:recent};
+ root.TV={normalize:normalize,match:match,parse:parse,items:items,episodes:episodes,filter:filter,recent:recent};
 })(typeof module==='object'?module.exports:window);
