@@ -6,7 +6,8 @@
     "test": "node --test test.cjs companion.test.cjs",
     "remote": "node remote.cjs",
     "companion": "node companion.cjs",
-    "test:e2e": "node --test qa/e2e.test.cjs"
+    "test:e2e": "node --test qa/e2e.test.cjs",
+    "build": "node build.cjs"
   },
   "optionalDependencies": {
     "qrcode-terminal": "0.12.0"

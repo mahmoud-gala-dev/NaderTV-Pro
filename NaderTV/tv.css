@@ -7,7 +7,7 @@ header b{color:var(--accent)}header i{display:inline-block;width:0;height:0;bord
 small{font:24px Arial;letter-spacing:1px;color:var(--muted)}
 h1{font-size:50px;line-height:7vh;height:7vh;margin:2vh 0 3vh;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 section{display:flex;height:65vh;justify-content:space-between}
-article{width:64%;overflow-y:auto;overflow-x:hidden;padding:5px 10px 6px 5px}
+article{width:64%;overflow-y:auto;overflow-x:hidden;padding:5px 10px 14vh 5px;scroll-padding-bottom:10vh}
 article::-webkit-scrollbar{width:6px}article::-webkit-scrollbar-thumb{background:var(--edge);border-radius:9px}
 button,input{font:inherit;display:block;width:100%;border:2px solid var(--edge);padding:0 23px;height:6.6vh;min-height:56px;border-radius:15px;text-align:start;margin:0 0 1vh;background:var(--surface);color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 input{direction:ltr;text-align:left;background:var(--card)}
@@ -26,6 +26,8 @@ article.tiles{display:flex;flex-wrap:wrap;align-content:flex-start;justify-conte
 .tiles button{width:49%;height:8.1vh;font-size:29px}
 .tiles button:nth-child(-n+2){font-size:34px;font-weight:bold;height:10.6vh}
 .tiles button:before{content:attr(data-num);font:22px Arial;opacity:.75;padding:0 12px;display:inline-block}
+button small{display:block;font:20px Arial;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+button.row2{height:auto;min-height:8.4vh;padding-top:8px;padding-bottom:8px;white-space:normal}
 #clock{color:var(--fg);margin-left:36px;font-size:28px}
 main.simple{background:var(--base)}
 [hidden]{display:none!important}

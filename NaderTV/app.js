@@ -10,6 +10,23 @@ try{state=JSON.parse(localStorage.getItem('v3')||'{}');if(!state.sources){
  if(state.sources.length){localStorage.setItem('v3',JSON.stringify(state));localStorage.removeItem('xc');localStorage.removeItem('source')}
 }}catch(e){}
 state.sources=state.sources||[];state.users=state.users||[{}, {}, {}];
+// Passwords stay in memory only. Storage keeps host/user (or the M3U link) plus,
+// when the user asks for it, a password encrypted with a PIN-derived AES-GCM key.
+var passwords={},dataKey=null,epgCache={},rowToken=0;
+function b64(buf){var a=new Uint8Array(buf),s='';for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s)}
+function unb64(str){var s=atob(str),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a}
+function derive(pin,salt){
+ return crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey','deriveBits']).then(function(k){
+  return Promise.all([
+   crypto.subtle.deriveBits({name:'PBKDF2',salt:salt,iterations:120000,hash:'SHA-256'},k,256),
+   crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:120000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+  ]).then(function(r){return {digest:Array.from(new Uint8Array(r[0])).join('.'),key:r[1]}})
+ })
+}
+(function(){var changed=false;
+ state.sources.forEach(function(s){if(s.fields&&s.fields[3]){passwords[s.id]=s.fields[3];s.fields[3]='';changed=true}});
+ if(changed)save()
+})();
 function save(){try{localStorage.setItem('v3',JSON.stringify(state))}catch(e){say(t('التخزين غير متاح','Storage unavailable'))}}
 function t(ar,en){return state.en?en:ar}
 function rangeText(from,to,total){return '\u2066'+from+' – '+to+' / '+total+'\u2069'}
@@ -50,8 +67,10 @@ function modeName(){
 }
 function playbackOptions(prev,index){
  page(t('تفضيلات التشغيل','Playback'),prev,t('تُطبّق عند فتح البث التالي. تختلف الجودة المتاحة حسب المصدر.','Applies to the next stream. Quality depends on the source.'));
- var names=['auto','sports','stable','economy','high'];
- var labels=state.en?['Automatic • adapt to conditions','Sports • shorter starting buffer','Stable • more buffer for weak networks','Economy • prefer a low bitrate','High quality • prefer high starting quality']:['تلقائي  ·  حسب الاتصال','رياضة  ·  انتظار أقصر عند البداية','ثبات  ·  تخزين أطول للشبكات الضعيفة','توفير  ·  تفضيل معدل بث منخفض','جودة عالية  ·  تفضيل أعلى جودة عند البدء'];
+ // "Economy" is gone: AVPlay cannot cap the data a stream uses, so the mode
+ // promised something the player cannot enforce.
+ var names=['auto','sports','stable','high'];
+ var labels=state.en?['Automatic • adapt to conditions','Sports • shorter starting buffer','Stable • more buffer for weak networks','High quality • prefer high starting quality']:['تلقائي  ·  حسب الاتصال','رياضة  ·  انتظار أقصر عند البداية','ثبات  ·  تخزين أطول للشبكات الضعيفة','جودة عالية  ·  تفضيل أعلى جودة عند البدء'];
  names.forEach(function(name,i){add(((state.mode||'auto')===name?'✓   ':'')+labels[i],function(){state.mode=name;save();playbackOptions(prev)})});
  add(t('وضع خفيف دون صور','Lightweight • no images')+(state.simple?' ✓':''),function(){state.simple=!state.simple;save();playbackOptions(prev,5)});
  add(t('معلومات عند بدء المشاهدة','Show playback details')+(state.overlay?' ✓':''),function(){state.overlay=!state.overlay;save();playbackOptions(prev,6)});
@@ -73,7 +92,7 @@ function playbackLabel(p){
 }
 
 function page(title,prev,detail){
- clearTimeout(artTimer);zone='';area.className='';$('#badge').textContent=t('نادر تي في','NADER TV');
+ rowToken++;clearTimeout(artTimer);zone='';area.className='';$('#badge').textContent=t('نادر تي في','NADER TV');
  cancel();area.turn=null;say('');back=prev;buttons=[];area.textContent='';area.scrollTop=0;
  document.documentElement.dir=state.en?'ltr':'rtl';document.documentElement.lang=state.en?'en':'ar';
  $('main').className=(state.light?'light':'')+(state.simple?' simple':'');
@@ -124,7 +143,8 @@ function sources(){
  })
 }
 function form(link){
- page(link?'M3U / URL':'Xtream Codes',sources,t('اكتب البروتوكول كما أرسله المزوّد. بيانات HTTP تنتقل دون تشفير. الحفظ المحلي اختياري وغير مشفّر.','Use provider protocol. HTTP and local storage are unencrypted.'));
+ page(link?'M3U / URL':'Xtream Codes',sources,link?t('اكتب البروتوكول كما أرسله المزوّد. الحفظ يخزّن الرابط فقط.','Use the provider protocol. Saving keeps the link only.')
+  :t('اكتب البروتوكول كما أرسله المزوّد. الحفظ يخزّن العنوان والمستخدم، وكلمة المرور مشفّرة برمز تختاره.','Use the provider protocol. Saving keeps the address and user; the password is encrypted with a PIN you choose.'));
  var host=field(link?'https://…':'https://tv.example.com',link),port,userName,password;
  if(!link){port=field(t('البورت','Port'));userName=field(t('اسم المستخدم','Username'));password=field(t('كلمة المرور','Password'),true)}
  var name=field(t('اسم اختياري للحفظ','Optional display name')),keep=false;
@@ -138,14 +158,74 @@ function form(link){
  addPrimary(link?t('تحميل القائمة','Load playlist'):t('تسجيل الدخول','Sign in'),function(){submit(false)});
  if(link)add(t('بث مباشر','Direct stream'),function(){submit(true)})
 }
+function askPin(next){
+ var create=!state.lock;
+ page(create?t('رمز حفظ كلمات المرور','Password vault PIN'):t('رمز حفظ كلمات المرور','Password vault PIN'),source?home:sources,
+  create?t('4 إلى 8 أرقام لحفظ كلمة المرور مشفّرة. لو نسيته أعد إدخال كلمة المرور من المزوّد.','4 to 8 digits to keep the password encrypted. If you forget it, re-enter the password from the provider.')
+        :t('أدخل رمز الحفظ لفتح كلمة المرور.','Enter the vault PIN to open the password.'));
+ var f=field('PIN  ·  4–8',true);
+ addPrimary('OK',function(){
+  if(!/^\d{4,8}$/.test(f.value)||!window.crypto||!crypto.subtle)return say(t('الرمز من 4 إلى 8 أرقام ويحتاج Web Crypto','PIN must be 4 to 8 digits and needs Web Crypto'));
+  var pin=f.value,salt=create?crypto.getRandomValues(new Uint8Array(16)):new Uint8Array(state.lock.salt);
+  f.value='';f.disabled=true;
+  derive(pin,salt).then(function(r){
+   if(create){state.lock={salt:Array.from(salt),digest:r.digest};save();dataKey=r.key;return next(r.key)}
+   if(r.digest!==state.lock.digest){f.disabled=false;return say(t('رمز غير صحيح','Wrong PIN'))}
+   dataKey=r.key;next(r.key)
+  }).catch(function(){f.disabled=false;say(t('تعذّر استخدام التشفير','Encryption unavailable'))})
+ });
+ add(t('رجوع','Back'),function(){if(source)home();else sources()})
+}
+function encryptFor(entry,pass,done){
+ function go(key){
+  var iv=crypto.getRandomValues(new Uint8Array(12));
+  crypto.subtle.encrypt({name:'AES-GCM',iv:iv},key,new TextEncoder().encode(pass)).then(function(ct){
+   entry.secret={iv:b64(iv),data:b64(ct)};save();say(t('حُفظت كلمة المرور مشفّرة','Password saved encrypted'));done()
+  }).catch(function(){say(t('تعذّر تشفير كلمة المرور','Could not encrypt the password'));done()})
+ }
+ if(dataKey)go(dataKey);else askPin(go)
+}
+function unlockSource(s){
+ askPin(function(key){
+  crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(s.secret.iv)},key,unb64(s.secret.data)).then(function(buf){
+   passwords[s.id]=new TextDecoder().decode(buf);s.fields[3]=passwords[s.id];connect(s,false)
+  }).catch(function(){say(t('تعذّر فتح كلمة المرور','Could not decrypt the password'))})
+ })
+}
+function askPass(s){
+ page(s.name,sources,t('هذا المصدر محفوظ بدون كلمة المرور. أدخلها للمتابعة.','This source is saved without its password. Enter it to continue.'));
+ var f=field(t('كلمة المرور','Password'),true);
+ addPrimary('OK',function(){
+  if(!f.value)return say(t('اكتب كلمة المرور','Enter the password'));
+  passwords[s.id]=f.value;s.fields[3]=f.value;connect(s,false)
+ });
+ add(t('رجوع','Back'),sources)
+}
+function sameSource(a,b){
+ if(b.fields&&a.fields)return a.fields[0]===b.fields[0]&&String(a.fields[1]||'')===String(b.fields[1]||'')&&a.fields[2]===b.fields[2];
+ if(!b.fields&&!a.fields)return (a.url||'')===(b.url||'');
+ return false
+}
+function saveSource(s,done){
+ var entry=null;
+ state.sources.forEach(function(x){if(!entry&&sameSource(x,s))entry=x});
+ if(!entry){entry={id:'s'+Date.now(),name:s.name};state.sources.push(entry)}
+ entry.name=s.name||entry.name;
+ if(s.fields){entry.fields=[s.fields[0],s.fields[1],s.fields[2],''];passwords[entry.id]=s.fields[3];delete entry.url;delete entry.direct}
+ else{entry.url=s.url;entry.direct=s.direct;delete entry.fields;delete entry.secret}
+ if(s.fields&&s.fields[3])return encryptFor(entry,s.fields[3],function(){save();done()});
+ delete entry.secret;save();done()
+}
 function connect(s,keep){
  cancel();report=null;cache={};info=null;xc=null;
  function ready(){
   if(!source||groupKey!==s.id)profile=0;source=s;groupKey=s.id;
-  if(keep){state.sources.push(s);save()}
+  if(keep)return saveSource(s,home);
   home()
  }
  if(s.fields){
+  if(!s.fields[3]&&passwords[s.id])s.fields[3]=passwords[s.id];
+  if(!s.fields[3])return s.secret?unlockSource(s):askPass(s);
   try{xc=XC.account.apply(null,s.fields)}catch(e){return say(e.message)}
   get(xc.api,function(data){try{format=XC.formatFor(data)}catch(e){return say(e.message)}info=data.user_info;ready()})
  }else if(s.direct){cache.live=[{id:'0',type:'live',url:s.url,title:s.name}];ready()}
@@ -235,11 +315,31 @@ function browse(a,prev,offset,focus){
  a.slice(offset,offset+6).forEach(function(x,i){
   var b=add((user().fav.indexOf(key(x))>=0?'★  ':'')+x.title,function(){focus=i;details(a,offset+i,again)});
   b.onfocus=function(){art(x)};
+  if(x.type==='live'&&(x.provider||xc)&&!state.simple)nowNext(b,x);
  });
  zone='browse';
  buttons[(focus||0)+1].focus();
  $('h1').textContent=t('تصفّح','Browse')+'    '+range;
  area.turn=function(n){var j=offset+6*n;if(j>=0&&j<a.length)browse(a,prev,j)}
+}
+function bg(url,done){
+ var r=new XMLHttpRequest();r.open('GET',url);r.timeout=8000;
+ r.onload=function(){if(r.status>=200&&r.status<300){try{done(JSON.parse(r.responseText))}catch(e){}}};
+ r.onerror=r.ontimeout=function(){};try{r.send()}catch(e){}
+}
+function nowNext(b,x){
+ var account=x.provider||xc;if(!account||!account.api)return;
+ var token=rowToken;
+ function paint(list){
+  if(token!==rowToken||!list||!list.length)return;
+  var title=list[0].title;try{title=decodeURIComponent(escape(atob(title)))}catch(e){}
+  var small=document.createElement('small');small.textContent='▶ '+title;
+  b.appendChild(small);b.className='row2'
+ }
+ if(epgCache[x.id])return paint(epgCache[x.id]);
+ bg(account.api+'&action=get_short_epg&stream_id='+x.id+'&limit=2',function(d){
+  epgCache[x.id]=(d.epg_listings||[]).slice(0,2);paint(epgCache[x.id])
+ })
 }
 function art(x){
  clearTimeout(artTimer);var img=$('img');img.hidden=true;
@@ -741,10 +841,11 @@ function probe(){
 }
 function bridgeForm(prev,receive,cancelPage){
  page('Nader TV • HTTPS',cancelPage||prev,t('عنوان الكمبيوتر الموثوق ورمز خدمة التسجيل. لا تستخدم خدمة الريموت العادية.','Trusted computer host and companion code, not the remote PIN.'));
- var host=field('tv.home',false,bridge&&bridge.host),code=field('10 digits',true);
+ var host=field('tv.home',false,(bridge&&bridge.host)||state.dvrHost||''),code=field('10 digits',true);
  addPrimary('OK',function(){
   if(!/^[a-zA-Z0-9.-]+$/.test(host.value)||!/^\d{10}$/.test(code.value))return say(t('اسم الكمبيوتر أو الرمز غير صالح','Invalid host or code'));
   bridge={host:host.value,code:code.value};
+  if(state.dvrHost!==bridge.host){state.dvrHost=bridge.host;save()}
   if(!receive)return rpc('list',{},function(){prev()});
   rpc('receive',{},function(data){
    var s=data.source;
@@ -782,11 +883,17 @@ function capture(x,prev){
 function recordings(){
  if(!bridge)return bridgeForm(recordings,false,home);
  rpc('list',{},function(data){
-  page('DVR',home,t('التشغيل من البداية أو آخر دقائق مسجّلة. حدّث القائمة بعد تكوين أول مقطع.','Start from beginning or replay captured minutes. Refresh after first segment.'));
+  page('DVR',home,(t('التشغيل من البداية أو آخر دقائق مسجّلة. حدّث القائمة بعد تكوين أول مقطع.','Start from beginning or replay captured minutes. Refresh after first segment.'))+(data.total?'\n'+Math.round(data.total/1048576)+' MB / '+Math.round((data.maxBytes||0)/1048576)+' MB':''));
   add(t('تحديث','Refresh'),recordings);
   data.jobs.forEach(function(job){add(job.title+' • '+job.status,function(){
-   page(job.title,recordings);add(t('تحديث','Refresh'),recordings);
+   page(job.title,recordings,job.bytes?Math.round(job.bytes/1048576)+' MB':'');
+   add(t('تحديث','Refresh'),recordings);
    if(job.status==='recording')add(t('إيقاف التسجيل','Stop recording'),function(){rpc('stop',{id:job.id},recordings)});
+   if(job.status!=='recording')add(t('حذف التسجيل','Delete recording'),function(){
+    page(job.title,recordings,t('سيُحذف من الكمبيوتر نهائيًا.','Removed from the PC permanently.'));
+    add(t('إلغاء','Cancel'),recordings);
+    add(t('تأكيد الحذف','Confirm deletion'),function(){rpc('delete',{id:job.id},recordings)})
+   });
    if(job.ready)[0,60,300,600].forEach(function(n){
     add(n?'↶ '+n/60+' min':t('من البداية','From start'),function(){
      start([{type:'recording',title:job.title,id:job.id+'-'+n,url:job.url+(n?'last'+n:'index')+'.m3u8'}],0,recordings,0)

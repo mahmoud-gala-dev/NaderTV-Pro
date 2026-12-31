@@ -11,8 +11,13 @@
    }else if(line&&line[0]!=='#'){
     try{
      var u=new URL(line,base);
-     if(/^https?:$/.test(u.protocol)&&(name||/^https?:/i.test(line))&&!seen[u.href]){
-      seen[u.href]=true;
+     if(/^https?:$/.test(u.protocol)&&(name||/^https?:/i.test(line))){
+      // One URL may carry several channels under different names; only a bare
+      // repeat of a known URL (no name) or the same name twice is a duplicate.
+      var known=seen[u.href];
+      if(known&&(!name||known[name])){name=group=logo='';return}
+      seen[u.href]=known||Object.create(null);
+      if(name)seen[u.href][name]=true;
       list.push({title:name||'TV '+(list.length+1),url:u.href,id:String(list.length),type:'live',group:group,art:logo});
      }
     }catch(e){}

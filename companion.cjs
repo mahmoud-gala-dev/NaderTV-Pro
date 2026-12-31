@@ -24,7 +24,47 @@ function record(url,folder,seconds){
  fs.mkdirSync(folder,{recursive:true,mode:0o700})
  return spawn('ffmpeg',['-nostdin','-hide_banner','-loglevel','error','-protocol_whitelist','http,https,tcp,tls','-rw_timeout','15000000',...(url.startsWith('https:')?['-tls_verify','1']:[]),'-i',url,'-t',String(seconds),'-map','0:v:0','-map','0:a:0?','-c','copy','-f','hls','-hls_time','4','-hls_list_size','0','-hls_flags','temp_file','-hls_playlist_type','event','-hls_segment_filename','%06d.ts','index.m3u8'],{cwd:folder,stdio:['ignore','ignore','ignore'],windowsHide:true})
 }
-function service({code,origins,root,base}){
+function localOrigin(origin){
+ if(!origin||origin==='null')return true
+ try{
+  const host=new URL(origin).hostname
+  return host==='localhost'||host==='::1'||host==='127.0.0.1'||/^10\./.test(host)||/^192\.168\./.test(host)||/^172\.(1[6-9]|2\d|3[01])\./.test(host)
+ }catch{return false}
+}
+function folderBytes(folder){
+ let total=0
+ try{for(const name of fs.readdirSync(folder)){try{total+=fs.statSync(path.join(folder,name)).size}catch{}}}catch{}
+ return total
+}
+function cleanup(root,maxBytes){
+ if(!(maxBytes>0)||!fs.existsSync(root))return 0
+ let dirs=[]
+ for(const dir of fs.readdirSync(root,{withFileTypes:true})){
+  if(!dir.isDirectory())continue
+  const folder=path.join(root,dir.name)
+  try{dirs.push({folder,at:fs.statSync(folder).mtimeMs,bytes:folderBytes(folder)})}catch{}
+ }
+ dirs.sort((a,b)=>b.at-a.at)
+ let total=dirs.reduce((n,d)=>n+d.bytes,0),removed=0
+ for(let i=dirs.length-1;i>=0&&total>maxBytes;i--){
+  try{fs.rmSync(dirs[i].folder,{recursive:true,force:true});total-=dirs[i].bytes;removed++}catch{}
+ }
+ return removed
+}
+function advertise(host,port){
+ const dgram=require('node:dgram'),socket=dgram.createSocket({type:'udp4',reuseAddr:true})
+ const payload=JSON.stringify({app:'nadertv-companion',host,port,https:'https://'+host+':'+port})
+ socket.on('error',()=>{})
+ try{
+  socket.bind(()=>{try{socket.setBroadcast(true)}catch{}
+   const beat=setInterval(()=>{try{socket.send(payload,8767,'255.255.255.255')}catch{}},2000)
+   beat.unref()
+  })
+ }catch{}
+ socket.on('message',(msg,info)=>{try{if(String(msg).trim()==='NADERTV?')socket.send(payload,info.port,info.address)}catch{}})
+ return socket
+}
+function service({code,origins,root,base,maxBytes=20*1024*1024*1024}){
  let pending=null,expiry=null,active=null,failures=0,until=0
  const sessions=new Map()
  // Restore only regular session directories, issue new playback URLs at startup.
@@ -38,10 +78,15 @@ function service({code,origins,root,base}){
   sessions.set(randomBytes(16).toString('hex'),{folder,title,status:'saved'})
  }
  return function(req,res){
+  const origin=req.headers.origin
   function send(n,data={},type='application/json'){
-   res.writeHead(n,{'Content-Type':type,'Cache-Control':'no-store','Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'})
+   const head={'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}
+   if(origin&&origin!=='null')head['Access-Control-Allow-Origin']=origin
+   res.writeHead(n,head)
    res.end(typeof data==='string'?data:JSON.stringify(data))
   }
+  // Only this machine's own pages and the TV widget may read the service.
+  if(!localOrigin(origin))return send(403)
   const route=req.url
   if(req.method==='GET'&&route==='/')return send(200,phone,'text/html; charset=UTF-8')
   const match=/^\/play\/([a-f0-9]{32})\/(index\.m3u8|last(60|300|600)\.m3u8|\d+\.ts)$/.exec(route)
@@ -49,7 +94,9 @@ function service({code,origins,root,base}){
    const job=sessions.get(match[1]);if(!job)return send(404)
    if(match[2].endsWith('.ts')){
     const p=path.join(job.folder,match[2]);if(!fs.existsSync(p)||!fs.lstatSync(p).isFile())return send(404)
-    res.writeHead(200,{'Content-Type':'video/mp2t','Access-Control-Allow-Origin':'*'})
+    const head={'Content-Type':'video/mp2t'}
+    if(origin&&origin!=='null')head['Access-Control-Allow-Origin']=origin
+    res.writeHead(200,head)
     return fs.createReadStream(p).on('error',()=>res.destroy()).pipe(res)
    }
    try{
@@ -82,24 +129,44 @@ function service({code,origins,root,base}){
     let job={folder,status:'recording',title:String(d.title||'TV').slice(0,90)}
     sessions.set(id,job);active=child
     const limit=setTimeout(()=>child.kill(),(d.minutes*60+90)*1000)
-    function finish(ok){clearTimeout(limit);job.status=ok&&fs.existsSync(path.join(folder,'index.m3u8'))?'saved':'failed';if(active===child)active=null}
+    function finish(ok){clearTimeout(limit);job.status=ok&&fs.existsSync(path.join(folder,'index.m3u8'))?'saved':'failed';if(active===child)active=null;cleanup(root,maxBytes)}
     child.on('error',()=>finish(false));child.on('close',n=>finish(n===0||job.stopped))
     job.stop=()=>{job.stopped=true;child.kill('SIGINT')}
     return send(200,{id})
    }
    if(route==='/stop'){const j=sessions.get(d.id);if(!j||j.status!=='recording')return send(404);j.stop();return send(200)}
-   if(route==='/list')return send(200,{jobs:Array.from(sessions,([id,j])=>({id,status:j.status,title:j.title,url:base+'/play/'+id+'/',ready:fs.existsSync(path.join(j.folder,'index.m3u8'))})).reverse()})
+   if(route==='/delete'){
+    const j=sessions.get(d.id)
+    if(!j||!d.id)return send(404)
+    if(j.status==='recording')return send(409)
+    const folder=path.resolve(j.folder)
+    if(!folder.startsWith(path.resolve(root)+path.sep))return send(403)
+    sessions.delete(d.id)
+    try{fs.rmSync(folder,{recursive:true,force:true})}catch{return send(500)}
+    return send(200,{deleted:true})
+   }
+   if(route==='/list'){
+    let total=0
+    const jobs=Array.from(sessions,([id,j])=>{
+     const bytes=folderBytes(j.folder);total+=bytes
+     return {id,status:j.status,title:j.title,url:base+'/play/'+id+'/',bytes,ready:fs.existsSync(path.join(j.folder,'index.m3u8'))}
+    }).reverse()
+    return send(200,{jobs,total,maxBytes})
+   }
    send(404)
   })
  }
 }
-module.exports={service,record,snapshot}
+module.exports={service,record,snapshot,cleanup,advertise,localOrigin}
 if(require.main===module){
  const [host,cert,key,...origins]=process.argv.slice(2)
  if(!host||!cert||!key||!/^[A-Za-z0-9.-]+$/.test(host))throw Error('node companion.cjs LAN_HOST CERT_FILE KEY_FILE [TRUSTED_ORIGIN ...]')
  const code=String(require('node:crypto').randomInt(1000000000,10000000000)),base='https://'+host+':8766'
  const root=path.join(require('node:os').homedir(),'NaderTV-Recordings')
- https.createServer({cert:fs.readFileSync(cert),key:fs.readFileSync(key)},service({code,origins:origins.map(s=>new URL(s).origin),root,base})).listen(8766,host,()=>{
+ const maxBytes=(Number(process.env.NADERTV_MAX_GB)||20)*1024*1024*1024
+ cleanup(root,maxBytes)
+ https.createServer({cert:fs.readFileSync(cert),key:fs.readFileSync(key)},service({code,origins:origins.map(s=>new URL(s).origin),root,base,maxBytes})).listen(8766,host,()=>{
+  advertise(host,8766)
   console.log(base,'Pairing code:',code,'Recordings:',root)
   try{require('qrcode-terminal').generate(base,{small:true})}catch{}
  })

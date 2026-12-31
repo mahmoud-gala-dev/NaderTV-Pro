@@ -91,7 +91,8 @@ function bigStreams(n) {
 }
 
 function userInfo(params) {
-  const ok = params.get('username') === 'tester' && params.get('password') === 'secret'
+  const user = params.get('username')
+  const ok = (user === 'tester' || user === 'big') && Boolean(params.get('password'))
   return {
     user_info: {
       username: params.get('username') || '', password: '', message: ok ? 'Welcome' : 'Invalid',
@@ -107,7 +108,7 @@ function userInfo(params) {
 function apiAction(action, params) {
   switch (action) {
     case 'get_live_categories': return liveCats
-    case 'get_live_streams': return streamCount ? bigStreams(streamCount) : liveStreams
+    case 'get_live_streams': return params.get('username') === 'big' ? bigStreams(5000) : liveStreams
     case 'get_vod_categories': return vodCats
     case 'get_vod_streams': return vodStreams
     case 'get_series_categories': return seriesCats
@@ -146,6 +147,15 @@ function mockServer(mediaDir) {
     const url = new URL(req.url, 'http://mock.local')
     res.setHeader('Access-Control-Allow-Origin', '*')
     if (url.pathname === '/control') { streamCount = Number(url.searchParams.get('streams') || 0); failApi = url.searchParams.get('fail') === '1'; return res.end(String(streamCount)) }
+    if (url.pathname === '/dupes.m3u') {
+      const host = req.headers.host
+      res.writeHead(200, { 'Content-Type': 'audio/x-mpegurl', 'Access-Control-Allow-Origin': '*' })
+      return res.end(['#EXTM3U',
+        '#EXTINF:-1 group-title="مكرر",قناة مكررة أ', `http://${host}/media/demo.webm?same=1`,
+        '#EXTINF:-1 group-title="مكرر",قناة مكررة ب', `http://${host}/media/demo.webm?same=1`,
+        `http://${host}/media/demo.webm?same=1`,
+      ].join('\n'))
+    }
     if (url.pathname === '/empty.m3u') { res.writeHead(200, { 'Content-Type': 'audio/x-mpegurl', 'Access-Control-Allow-Origin': '*' }); return res.end('#EXTM3U\n') }
     if (url.pathname === '/player_api.php') {
       if (failApi) { res.writeHead(500, { 'Access-Control-Allow-Origin': '*' }); return res.end('boom') }
