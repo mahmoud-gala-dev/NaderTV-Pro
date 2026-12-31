@@ -28,6 +28,7 @@ article.tiles{display:flex;flex-wrap:wrap;align-content:flex-start;justify-conte
 .tiles button:before{content:attr(data-num);font:22px Arial;opacity:.75;padding:0 12px;display:inline-block}
 button small{display:block;font:20px Arial;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
 button.row2{height:auto;min-height:8.4vh;padding-top:8px;padding-bottom:8px;white-space:normal}
+button:focus small{color:var(--base);opacity:.85}
 #clock{color:var(--fg);margin-left:36px;font-size:28px}
 main.simple{background:var(--base)}
 [hidden]{display:none!important}
