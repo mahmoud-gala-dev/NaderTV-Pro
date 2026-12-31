@@ -37,12 +37,13 @@ function tileHome(){
  var chosen=buttons[Math.min(homeFocus,buttons.length-1)];chosen.focus();chosen.onfocus()
 }
 function displayStats(){
- return [av?'Samsung AVPlay':'HTML5',t('بدء التشغيل','Start')+'   '+(stats.startMs? (stats.startMs/1000).toFixed(1)+' s':'—'),
- t('التخزين المطلوب','Requested buffer')+'   '+(stats.targetBuffer||'—')+' s',
- t('مرات إعادة التخزين','Rebuffers')+'   '+stats.buffering,
- t('محاولات الاستعادة','Retries')+'   '+stats.retries,
- t('التحويل للاحتياطي','Failovers')+'   '+(stats.switches||0),
- t('أخطاء الجلسة','Session errors')+'   '+stats.failures].join('\n')
+ function row(label,value){return label+'   \u2066'+value+'\u2069'}
+ return [av?'Samsung AVPlay':'HTML5',row(t('بدء التشغيل','Start'),stats.startMs? (stats.startMs/1000).toFixed(1)+' s':'—'),
+ row(t('التخزين المطلوب','Requested buffer'),(stats.targetBuffer||'—')+' s'),
+ row(t('مرات إعادة التخزين','Rebuffers'),stats.buffering),
+ row(t('محاولات الاستعادة','Retries'),stats.retries),
+ row(t('التحويل للاحتياطي','Failovers'),stats.switches||0),
+ row(t('أخطاء الجلسة','Session errors'),stats.failures)].join('\n')
 }
 function modeName(){
  return ({auto:t('تلقائي','Automatic'),sports:t('رياضة','Sports'),stable:t('ثبات','Stable'),economy:t('توفير','Economy'),high:t('جودة عالية','High quality')})[state.mode]||t('تلقائي','Automatic')
@@ -251,6 +252,12 @@ function art(x){
  }
  $('#detail').textContent=(x.group||'')+'\n'+(x.rating?'★ '+x.rating:'')+'\n'+x.title.slice(0,65)
 }
+function epgTime(e){
+ var ts=Number(e.start_timestamp||0);
+ if(ts>0){var d=new Date(ts*1000),p=function(n){return ('0'+n).slice(-2)};
+  return p(d.getDate())+'/'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes())}
+ return String(e.start).slice(0,16)
+}
 function details(a,i,prev){
  var x=a[i],k=key(x),u=user();
  function again(){details(a,i,prev)}
@@ -277,7 +284,7 @@ function details(a,i,prev){
  if(x.type==='live'&&(x.provider||xc))add(t('دليل البرامج','Program guide'),function(){
   get((x.provider||xc).api+'&action=get_short_epg&stream_id='+x.id+'&limit=8',function(data){
    page('EPG',again);add(t('رجوع','Back'),again);
-   (data.epg_listings||[]).forEach(function(e){var title=e.title;try{title=decodeURIComponent(escape(atob(title)))}catch(err){}add(String(e.start).slice(0,16)+'   '+title,again)})
+   (data.epg_listings||[]).forEach(function(e){var title=e.title;try{title=decodeURIComponent(escape(atob(title)))}catch(err){}add(epgTime(e)+'   '+title,again)})
   })
  })
 }
@@ -488,7 +495,7 @@ function kids(){
 function settings(){
  page(t('الإعدادات','Settings'),source?home:sources,displayStats());
  if(source){
-  add(t('تبديل الملف','Switch profile')+'  01 / 02',function(){profile=profile?0:1;home()});
+  add(t('تبديل الملف','Switch profile')+'   \u206601 / 02\u2069',function(){profile=profile?0:1;home()});
   if(xc)add('Kids  /  PIN',function(){
    function enter(){state.locked=true;profile=2;save();kids()}
    if(!state.pin)pinPage(true,enter,settings);else enter()
@@ -680,7 +687,7 @@ function archivePage(x,prev){
    var start=Number(e.start_timestamp),end=Number(e.stop_timestamp||e.end_timestamp),m=/^(\d{4}-\d\d-\d\d) (\d\d):(\d\d)/.exec(e.start);
    if(!m||Number(e.has_archive)!==1||!(end>start&&end<=Date.now()/1000))return;
    var title=e.title;try{title=decodeURIComponent(escape(atob(title)))}catch(err){}
-   add(String(e.start).slice(0,16)+'  '+title,function(){
+   add(epgTime(e)+'  '+title,function(){
     var item={type:'archive',id:key(x)+'-'+start,title:title,url:account.archive(x.id,m[1]+':'+m[2]+'-'+m[3],Math.ceil((end-start)/60))};
     startArchive(item,prev)
    })
